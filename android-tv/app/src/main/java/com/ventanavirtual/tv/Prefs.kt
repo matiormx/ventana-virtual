@@ -8,7 +8,7 @@ class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("ventana", Context.MODE_PRIVATE)
 
     var serverUrl: String
-        get() = sp.getString("serverUrl", "").orEmpty()
+        get() = sp.getString("serverUrl", "").orEmpty().ifEmpty { DEFAULT_SERVER }
         set(v) = sp.edit().putString("serverUrl", v.trim().trimEnd('/')).apply()
     var windowId: String
         get() = sp.getString("windowId", "sotano").orEmpty()
@@ -61,6 +61,8 @@ class Prefs(context: Context) {
     }
 
     companion object {
+        const val DEFAULT_SERVER = "https://tv.ngradio.es"
+
         fun isValidServer(url: String): Boolean {
             val u = Uri.parse(url)
             return u.scheme == "https" && !u.host.isNullOrEmpty()

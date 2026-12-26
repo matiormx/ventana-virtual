@@ -13,11 +13,11 @@
 
         <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/title" android:textSize="24sp" />
         <TextView style="@style/Label" android:text="@string/label_server" />
-        <EditText android:id="@+id/server" style="@style/Field" android:inputType="textUri" android:imeOptions="actionNext" android:singleLine="true" />
+        <Button android:id="@+id/server" style="@style/Field" android:textAllCaps="false" />
         <TextView style="@style/Label" android:text="@string/label_window" />
-        <EditText android:id="@+id/window_id" style="@style/Field" android:inputType="textNoSuggestions" android:imeOptions="actionNext" android:singleLine="true" />
+        <Button android:id="@+id/window_id" style="@style/Field" android:textAllCaps="false" />
         <TextView style="@style/Label" android:text="@string/label_token" />
-        <EditText android:id="@+id/token" style="@style/Field" android:inputType="textPassword" android:imeOptions="actionNext" android:singleLine="true" />
+        <Button android:id="@+id/token" style="@style/Field" android:textAllCaps="false" />
         <TextView style="@style/Label" android:text="@string/label_biome" />
         <Spinner android:id="@+id/biome" style="@style/Field" />
         <TextView style="@style/Label" android:text="@string/label_quality" />

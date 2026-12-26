@@ -1,7 +1,12 @@
 package com.ventanavirtual.tv
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.os.Bundle
+import android.text.InputType
+import android.view.WindowManager
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
@@ -16,6 +21,7 @@ import kotlin.concurrent.thread
 class SettingsActivity : Activity() {
 
     private lateinit var prefs: Prefs
+    private var token = ""
 
     private val biomes = listOf("" to "Del servidor", "dunes" to "Dunas", "coast" to "Costa y acantilado")
     private val frames = listOf("wood" to "Madera oscura", "metal" to "Metal mate", "none" to "Sin marco")
@@ -30,9 +36,22 @@ class SettingsActivity : Activity() {
         setContentView(R.layout.activity_settings)
         prefs = Prefs(this)
 
-        edit(R.id.server).setText(prefs.serverUrl)
-        edit(R.id.window_id).setText(prefs.windowId)
-        edit(R.id.token).setText(prefs.token)
+        field(R.id.server).text = prefs.serverUrl
+        field(R.id.window_id).text = prefs.windowId
+        token = prefs.token
+        showToken()
+        field(R.id.server).setOnClickListener {
+            ask(R.string.label_server, field(R.id.server).text.toString(), InputType.TYPE_TEXT_VARIATION_URI) { field(R.id.server).text = it }
+        }
+        field(R.id.window_id).setOnClickListener {
+            ask(R.string.label_window, field(R.id.window_id).text.toString(), InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) { field(R.id.window_id).text = it }
+        }
+        field(R.id.token).setOnClickListener {
+            ask(R.string.label_token, token, InputType.TYPE_TEXT_VARIATION_PASSWORD) {
+                token = it
+                showToken()
+            }
+        }
         fill(R.id.biome, biomes, prefs.biome)
         fill(R.id.quality, qualities, prefs.quality)
         fill(R.id.volume, volumes, prefs.volume)
@@ -46,7 +65,36 @@ class SettingsActivity : Activity() {
         findViewById<Button>(R.id.auto_all).setOnClickListener { if (save()) send(JSONObject().put("mode", "auto")) }
     }
 
-    private fun edit(id: Int): EditText = findViewById(id)
+    private fun field(id: Int): Button = findViewById(id)
+
+    private fun showToken() {
+        field(R.id.token).text = if (token.isEmpty()) "(sin token)" else "••••••••"
+    }
+
+    /** Cuadro de escritura con teclado: en la TV, OK sobre un campo en línea saltaba al siguiente. */
+    private fun ask(title: Int, current: String, type: Int, done: (String) -> Unit) {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or type
+            imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            setText(current)
+            setSelection(text.length)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(input)
+            .setPositiveButton(android.R.string.ok) { _, _ -> done(input.text.toString().trim()) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        val keyboard = {
+            input.requestFocus()
+            getSystemService(InputMethodManager::class.java).showSoftInput(input, InputMethodManager.SHOW_FORCED)
+            Unit
+        }
+        input.setOnClickListener { keyboard() }
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        dialog.setOnShowListener { input.post { keyboard() } }
+        dialog.show()
+    }
 
     private fun <T> fill(id: Int, options: List<Pair<T, String>>, current: T) {
         val spinner = findViewById<Spinner>(id)
@@ -60,21 +108,21 @@ class SettingsActivity : Activity() {
         options[findViewById<Spinner>(id).selectedItemPosition.coerceIn(options.indices)].first
 
     private fun save(): Boolean {
-        val server = edit(R.id.server).text.toString().trim().trimEnd('/')
-        val windowId = edit(R.id.window_id).text.toString().trim()
+        val server = field(R.id.server).text.toString().trim().trimEnd('/')
+        val windowId = field(R.id.window_id).text.toString().trim()
         if (!Prefs.isValidServer(server)) {
-            edit(R.id.server).error = getString(R.string.bad_url)
-            edit(R.id.server).requestFocus()
+            field(R.id.server).error = getString(R.string.bad_url)
+            field(R.id.server).requestFocus()
             return false
         }
         if (!Prefs.isValidWindow(windowId)) {
-            edit(R.id.window_id).error = getString(R.string.bad_window)
-            edit(R.id.window_id).requestFocus()
+            field(R.id.window_id).error = getString(R.string.bad_window)
+            field(R.id.window_id).requestFocus()
             return false
         }
         prefs.serverUrl = server
         prefs.windowId = windowId
-        prefs.token = edit(R.id.token).text.toString()
+        prefs.token = token
         prefs.biome = selected(R.id.biome, biomes)
         prefs.quality = selected(R.id.quality, qualities)
         prefs.volume = selected(R.id.volume, volumes)
