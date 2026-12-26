@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ventana Virtual</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1020;cursor:none}
+  canvas{display:block;width:100vw;height:100vh}
+
+  /* Marco: fino, mate y con profundidad hacia dentro del muro. */
+  #frame{position:fixed;inset:0;pointer-events:none;box-sizing:border-box;
+    border-style:solid;border-width:1.7vmin 1.7vmin 2.6vmin}
+  #frame::after{content:"";position:absolute;inset:0;
+    box-shadow:inset 0 1.4vmin 2.2vmin rgba(0,0,0,.34),inset .8vmin 0 1.6vmin rgba(0,0,0,.2),
+      inset -.8vmin 0 1.6vmin rgba(0,0,0,.2),inset 0 -.5vmin .9vmin rgba(0,0,0,.22),
+      inset 0 0 0 1px rgba(255,255,255,.14)}
+  #frame::before{content:"";position:absolute;inset:0;
+    background:linear-gradient(118deg,transparent 8%,rgba(255,255,255,.045) 17%,transparent 27%)}
+  [data-frame=wood] #frame{border-color:#241913;
+    border-image:linear-gradient(175deg,#35251b,#1d140f 45%,#2b1e16 80%,#3a281d) 1}
+  [data-frame=metal] #frame{border-color:#202327;
+    border-image:linear-gradient(175deg,#3a3f45,#1c1f23 40%,#24282d 80%,#353a40) 1;border-width:1.1vmin 1.1vmin 1.6vmin}
+  [data-frame=none] #frame{display:none}
+
+  #debug{position:fixed;left:4vmin;top:4vmin;font:13px monospace;color:#fff;text-shadow:0 0 3px #000;white-space:pre}
+</style>
+</head>
+<body data-frame="wood">
+<canvas id="scene"></canvas>
+<div id="frame"></div>
+<script src="/__APP_JS__"></script>
+</body>
+</html>

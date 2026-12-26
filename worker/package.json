@@ -1,0 +1,21 @@
+{
+  "name": "ventana-virtual-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test.mjs",
+    "deploy": "wrangler deploy",
+    "db:local": "wrangler d1 migrations apply ventana-virtual-db --local",
+    "db:remote": "wrangler d1 migrations apply ventana-virtual-db --remote",
+    "assets:local": "node scripts/upload-r2.mjs --local",
+    "assets:remote": "node scripts/upload-r2.mjs --remote"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "esbuild": "^0.28.2",
+    "typescript": "~5.9",
+    "wrangler": "^4.177.0"
+  }
+}

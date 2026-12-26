@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ventana-virtual",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "durable_objects": {
+    "bindings": [{ "name": "COORDINATOR", "class_name": "WindowCoordinatorDO" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WindowCoordinatorDO"] }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "ventana-virtual-db",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "ASSETS_BUCKET", "bucket_name": "ventana-virtual-assets" }],
+  "triggers": { "crons": ["*/10 * * * *"] }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "ventana-virtual-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "esbuild": "^0.28.2",
+    "typescript": "~5.9"
+  }
+}

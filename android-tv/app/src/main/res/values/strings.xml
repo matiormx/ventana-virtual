@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ventana Virtual</string>
+    <string name="offline">Sin conexión con el servidor. Reintentando…</string>
+    <string name="not_configured">Mantén pulsado OK para configurar la URL del Worker.</string>
+    <string name="no_webview">Android System WebView no está disponible en este dispositivo.</string>
+    <string name="hint">Mantén pulsado OK para abrir los ajustes</string>
+    <string name="back_again">Pulsa Atrás otra vez para salir</string>
+    <string name="title">Ajustes de Ventana Virtual</string>
+    <string name="label_server">URL del Worker (https://…)</string>
+    <string name="label_window">Identificador de ventana (windowId)</string>
+    <string name="label_token">Token de administración (solo para forzar en todas las TV)</string>
+    <string name="label_biome">Bioma</string>
+    <string name="label_quality">Calidad gráfica</string>
+    <string name="label_volume">Volumen ambiente</string>
+    <string name="label_frame">Marco de ventana</string>
+    <string name="label_diagnostics">Mostrar datos de diagnóstico</string>
+    <string name="label_test">Modo prueba</string>
+    <string name="label_weather">Clima</string>
+    <string name="label_hour">Hora</string>
+    <string name="save">Guardar y ver (solo esta TV)</string>
+    <string name="force_all">Forzar en todas las TV (30 min)</string>
+    <string name="auto_all">Volver todas a automático</string>
+    <string name="bad_url">Escribe una URL que empiece por https://</string>
+    <string name="bad_window">Solo minúsculas, números, - y _ (máx. 32)</string>
+    <string name="pick_test">Elige un clima o una hora de prueba</string>
+    <string name="need_token">Falta el token de administración</string>
+    <string name="sent">Enviado</string>
+    <string name="server_error">El servidor respondió con el error %1$d</string>
+</resources>

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.wrangler/
+.test-dist/
+.dev.vars
+.gradle/
+build/
+local.properties
+*.keystore
+*.jks
