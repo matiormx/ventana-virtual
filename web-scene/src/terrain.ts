@@ -16,42 +16,45 @@ interface Summit {
   sharp?: number; // exponente del perfil: 1.5 duna, 5 meseta/acantilado
 }
 
-interface Layer { base: number; summits: Summit[] }
+interface Layer { base: number; summits: Summit[]; shore?: number }
 
 export interface Composition {
   layers: Layer[];      // de la más lejana a la más cercana
-  seaLevel: number;     // < 0 = sin mar
+  seaLevel: number;     // horizonte del mar
 }
 
 const s = (x: number, h: number, left: number, right: number, lean: number, sharp = 1.6): Summit =>
   ({ x, h, left, right, lean, sharp });
 
+/** `shore` = línea de flotación: los cabos lejanos terminan en el agua. */
 export const COMPOSITIONS: Record<'dunes' | 'coast', Composition> = {
+  // Composición por defecto: bahía abierta entre laderas suaves.
   dunes: {
-    seaLevel: -1,
+    seaLevel: 0.445,
     layers: [
-      { base: 0.425, summits: [s(0.08, 0.075, 0.2, 0.16, 1), s(0.38, 0.045, 0.18, 0.2, -1), s(0.72, 0.09, 0.2, 0.17, 1), s(0.98, 0.06, 0.16, 0.2, -1)] },
-      { base: 0.365, summits: [s(0.22, 0.095, 0.24, 0.17, 1), s(0.55, 0.04, 0.2, 0.22, -1), s(0.88, 0.105, 0.24, 0.2, -1)] },
-      { base: 0.29, summits: [s(-0.02, 0.13, 0.2, 0.25, 1), s(0.43, 0.07, 0.24, 0.2, 1), s(0.69, 0.115, 0.2, 0.29, -1)] },
-      { base: 0.21, summits: [s(0.17, 0.12, 0.3, 0.22, -1), s(0.57, 0.035, 0.24, 0.22, 1), s(0.96, 0.17, 0.3, 0.2, -1)] },
-      { base: 0.11, summits: [s(0.02, 0.165, 0.24, 0.31, 1), s(0.66, 0.105, 0.34, 0.27, 1)] },
-      { base: 0.0, summits: [s(0.33, 0.115, 0.36, 0.32, -1), s(1.04, 0.19, 0.38, 0.3, -1)] },
+      { base: 0.41, shore: 0.437, summits: [s(0.79, 0.062, 0.12, 0.14, -1, 2), s(0.95, 0.088, 0.12, 0.2, -1, 2)] },
+      { base: 0.37, shore: 0.402, summits: [s(0.01, 0.12, 0.14, 0.17, 1, 2), s(0.17, 0.077, 0.1, 0.11, 1, 2.4)] },
+      { base: 0.2, summits: [s(-0.02, 0.21, 0.2, 0.24, 1), s(0.75, 0.04, 0.2, 0.2, -1), s(1.0, 0.18, 0.24, 0.2, -1)] },
+      { base: 0.135, summits: [s(0.08, 0.165, 0.2, 0.25, 1), s(0.5, 0.02, 0.2, 0.22, 1), s(0.91, 0.19, 0.24, 0.26, -1)] },
+      { base: 0.055, summits: [s(-0.01, 0.245, 0.2, 0.25, 1), s(0.66, 0.085, 0.28, 0.25, 1)] },
+      { base: -0.045, summits: [s(0.3, 0.11, 0.34, 0.3, -1), s(1.04, 0.29, 0.26, 0.26, -1)] },
     ],
   },
+  // Acantilados bajos a la izquierda y un islote.
   coast: {
-    seaLevel: 0.43,
+    seaLevel: 0.44,
     layers: [
-      { base: 0.34, summits: [s(0.04, 0.17, 0.3, 0.2, 1, 4.5), s(0.19, 0.13, 0.1, 0.12, 1, 4)] },
-      { base: 0.29, summits: [s(0.03, 0.135, 0.24, 0.27, 1, 2.6)] },
-      { base: 0.22, summits: [s(-0.02, 0.135, 0.2, 0.3, 1), s(0.34, 0.075, 0.24, 0.22, -1)] },
-      { base: 0.14, summits: [s(0.14, 0.11, 0.3, 0.24, -1), s(0.9, 0.085, 0.3, 0.3, -1)] },
-      { base: 0.06, summits: [s(0.0, 0.135, 0.24, 0.3, 1), s(0.6, 0.075, 0.34, 0.3, 1)] },
-      { base: -0.05, summits: [s(0.34, 0.11, 0.36, 0.34, -1), s(1.04, 0.16, 0.36, 0.3, -1)] },
+      { base: 0.405, shore: 0.427, summits: [s(0.66, 0.055, 0.045, 0.085, -1, 2.6)] },
+      { base: 0.35, shore: 0.385, summits: [s(0.02, 0.18, 0.2, 0.18, 1, 4.5), s(0.21, 0.13, 0.08, 0.075, 1, 4)] },
+      { base: 0.19, summits: [s(-0.02, 0.165, 0.2, 0.22, 1, 2.4), s(0.16, 0.105, 0.1, 0.14, 1, 3)] },
+      { base: 0.12, summits: [s(0.07, 0.17, 0.22, 0.24, -1), s(0.98, 0.15, 0.2, 0.22, -1)] },
+      { base: 0.05, summits: [s(0.0, 0.14, 0.24, 0.3, 1), s(0.68, 0.075, 0.3, 0.28, 1)] },
+      { base: -0.045, summits: [s(0.34, 0.11, 0.36, 0.34, -1), s(1.04, 0.27, 0.28, 0.28, -1)] },
     ],
   },
 };
 
-function ridgeHeight(layer: Layer, x: number, index: number): number {
+export function ridgeHeight(layer: Layer, x: number, index: number): number {
   // Máximo suave entre cimas: valles redondeados, sin esquinas.
   const k = 70;
   let sum = 1;
@@ -65,16 +68,17 @@ function ridgeHeight(layer: Layer, x: number, index: number): number {
   return layer.base + Math.log(sum) / k + swell;
 }
 
-export interface DuneData {
+export interface TerrainData {
   ridges: THREE.DataTexture;
   /** xy = posición de la cima, z = inclinación de la arista, w = alcance de la sombra */
   summitsA: THREE.Vector4[];
   /** x = alcance de la otra ladera */
   summitsB: THREE.Vector4[];
   seaLevel: number;
+  shore: number[];
 }
 
-export function generateDunes(composition: Composition, samples: number): DuneData {
+export function generateTerrain(composition: Composition, samples: number): TerrainData {
   const data = new Uint16Array(samples * LAYERS);
   const summitsA: THREE.Vector4[] = [], summitsB: THREE.Vector4[] = [];
   composition.layers.forEach((layer, i) => {
@@ -90,7 +94,7 @@ export function generateDunes(composition: Composition, samples: number): DuneDa
   const ridges = new THREE.DataTexture(data, samples, LAYERS, THREE.RedFormat, THREE.HalfFloatType);
   ridges.minFilter = ridges.magFilter = THREE.LinearFilter;
   ridges.needsUpdate = true;
-  return { ridges, summitsA, summitsB, seaLevel: composition.seaLevel };
+  return { ridges, summitsA, summitsB, seaLevel: composition.seaLevel, shore: composition.layers.map((l) => l.shore ?? -1) };
 }
 
 /** Ruido fractal periódico para nubes, niebla y arena (se genera una vez). */

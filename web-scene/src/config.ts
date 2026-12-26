@@ -11,12 +11,14 @@ export interface QualityProfile {
   cloudOctaves: number;
   particleLayers: number;
   glassDrops: boolean;
+  /** Número máximo de plantas instanciadas. */
+  plants: number;
 }
 
 export const PROFILES: Record<Quality, QualityProfile> = {
-  low: { pixelRatio: 1, fps: 30, ridgeSamples: 512, shading: 0, cloudOctaves: 2, particleLayers: 1, glassDrops: false },
-  medium: { pixelRatio: 1.5, fps: 30, ridgeSamples: 1024, shading: 1, cloudOctaves: 3, particleLayers: 2, glassDrops: true },
-  high: { pixelRatio: 2, fps: 60, ridgeSamples: 2048, shading: 2, cloudOctaves: 4, particleLayers: 3, glassDrops: true },
+  low: { pixelRatio: 1, fps: 30, ridgeSamples: 512, shading: 0, cloudOctaves: 2, particleLayers: 1, glassDrops: false, plants: 450 },
+  medium: { pixelRatio: 1.5, fps: 30, ridgeSamples: 1024, shading: 1, cloudOctaves: 3, particleLayers: 2, glassDrops: true, plants: 1000 },
+  high: { pixelRatio: 2, fps: 60, ridgeSamples: 2048, shading: 2, cloudOctaves: 4, particleLayers: 3, glassDrops: true, plants: 2000 },
 };
 
 const q = new URLSearchParams(location.search);

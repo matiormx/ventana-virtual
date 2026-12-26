@@ -18,9 +18,9 @@ WindowCoordinatorDO (uno por ventana) ──► Open-Meteo
 - El Durable Object guarda el último estado y clima. Si Open-Meteo falla usa el último dato (hasta 3 h) y después "despejado". Con TVs conectadas notifica cada minuto; el cron cada 10 min refresca las ventanas activas.
 - La escena calcula el sol en la propia TV, así que sigue avanzando sin red. El Service Worker cachea página, código y audio tras la primera carga.
 - El audio (WAV en bucle) se sintetiza por código al compilar (`web-scene/scripts/make-audio.mjs`).
-- El paisaje es un único shader a pantalla completa (1 draw call): seis cordones de dunas generados en `web-scene/src/dunes.ts`, colores por hora en `palette.ts`, dibujo en `shader.ts` y clima/hora en `controller.ts`.
-- Calidad Baja/Media/Alta: resolución de render, muestras del terreno, sombras, octavas de nubes, capas de partículas y gotas en el cristal.
-- Biomas: `dunes` (por defecto) y `coast`. Si vienes de la primera versión, `npm run db:remote` aplica la migración `0002`.
+- El paisaje es costero y se dibuja en tres pasadas: laderas, mar y cielo (`web-scene/src/shaders/`), vegetación instanciada (`vegetation.ts`) y meteorología por delante. El relieve está en `terrain.ts`, los colores por hora en `palette.ts` y el clima y la hora en `controller.ts`.
+- Calidad Baja/Media/Alta: resolución de render, muestras del terreno, sombras, octavas de nubes, capas de partículas, número de plantas (450 / 1000 / 2000) y gotas en el cristal.
+- Biomas: `dunes` (bahía, por defecto; conserva el identificador antiguo) y `coast` (acantilados). Si vienes de la primera versión, `npm run db:remote` aplica la migración `0002`.
 - El arco solar está comprimido para que amanecer y atardecer se vean; la posición de la luna es decorativa.
 
 ## Probar en local
@@ -147,15 +147,21 @@ web-scene/src/audio.ts
 web-scene/src/biomes.ts
 web-scene/src/config.ts
 web-scene/src/controller.ts
-web-scene/src/dunes.ts
 web-scene/src/index.html
 web-scene/src/main.ts
 web-scene/src/net.ts
 web-scene/src/palette.ts
-web-scene/src/shader.ts
+web-scene/src/shaders/common.ts
+web-scene/src/shaders/land.ts
+web-scene/src/shaders/sky.ts
+web-scene/src/shaders/water.ts
+web-scene/src/shaders/weather.ts
 web-scene/src/sw.js
+web-scene/src/terrain.ts
+web-scene/src/vegetation.ts
 web-scene/tsconfig.json
 worker/.dev.vars.example
+worker/.test-dist/core.test.mjs
 worker/migrations/0001_initial.sql
 worker/migrations/0002_dunes.sql
 worker/package-lock.json

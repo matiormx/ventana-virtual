@@ -4,10 +4,12 @@ import { Ambience } from './audio';
 import { BIOMES } from './biomes';
 import { config, PROFILES } from './config';
 import { Controller, Lightning } from './controller';
-import { COMPOSITIONS, generateDunes, LAYERS, noiseTexture, SUMMITS } from './dunes';
+import { COMPOSITIONS, generateTerrain, LAYERS, noiseTexture, SUMMITS } from './terrain';
+import { createVegetation } from './vegetation';
 import { connect } from './net';
 import { COLOR_NAMES, createPalette, samplePalette, type ColorName } from './palette';
-import { fragmentShader, vertexShader } from './shader';
+import { landShader, screenVertex } from './shaders/land';
+import { overlayShader } from './shaders/weather';
 
 const profile = PROFILES[config.quality];
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
@@ -31,23 +33,34 @@ const uniforms = {
   uCloud: num(), uRain: num(), uSnow: num(), uSnowpack: num(), uFog: num(), uStorm: num(), uWind: num(),
   uWet: num(), uCover: num(), uFlash: num(), uFlashX: num(),
   uTint: { value: new THREE.Vector3(1, 1, 1) },
+  uShore: { value: new Array<number>(LAYERS).fill(-1) },
+  uDry: num(),
 };
 
-const material = new THREE.ShaderMaterial({
-  uniforms, vertexShader, fragmentShader, depthTest: false, depthWrite: false,
-  defines: {
-    LAYERS, SUMMITS,
-    SHADING: profile.shading,
-    CLOUD_OCTAVES: profile.cloudOctaves,
-    PARTICLE_LAYERS: profile.particleLayers,
-    GLASS: profile.glassDrops ? 1 : 0,
-  },
-});
-const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
-quad.frustumCulled = false;
+const defines = {
+  LAYERS, SUMMITS,
+  SHADING: profile.shading,
+  CLOUD_OCTAVES: profile.cloudOctaves,
+  PARTICLE_LAYERS: profile.particleLayers,
+  GLASS: profile.glassDrops ? 1 : 0,
+};
+const plane = new THREE.PlaneGeometry(2, 2);
+const fullscreen = (fragmentShader: string, order: number, transparent: boolean) => {
+  const mesh = new THREE.Mesh(plane, new THREE.ShaderMaterial({
+    uniforms, defines, vertexShader: screenVertex, fragmentShader, depthTest: false, depthWrite: false,
+    transparent, premultipliedAlpha: transparent,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = order;
+  return mesh;
+};
+// Tres pasadas: paisaje (opaco), vegetación instanciada y meteorología por delante.
+const land = fullscreen(landShader, 0, false);
+const overlay = fullscreen(overlayShader, 2, true);
 const scene = new THREE.Scene();
-scene.add(quad);
+scene.add(land, overlay);
 const camera = new THREE.Camera();
+let vegetation: ReturnType<typeof createVegetation> | null = null;
 
 const controller = new Controller();
 const ambience = new Ambience();
@@ -63,12 +76,21 @@ function setBiome(): void {
   const key = JSON.stringify(params);
   if (key === biomeKey) return;
   biomeKey = key;
-  const dunes = generateDunes(COMPOSITIONS[params.composition], profile.ridgeSamples);
+  const terrain = generateTerrain(COMPOSITIONS[params.composition], profile.ridgeSamples);
   uniforms.uRidges.value?.dispose();
-  uniforms.uRidges.value = dunes.ridges;
-  uniforms.uSummitA.value = dunes.summitsA;
-  uniforms.uSummitB.value = dunes.summitsB;
-  uniforms.uSeaLevel.value = dunes.seaLevel;
+  uniforms.uShore.value = terrain.shore;
+  if (vegetation) {
+    scene.remove(vegetation);
+    vegetation.geometry.dispose();
+    vegetation.material.dispose();
+  }
+  vegetation = createVegetation(COMPOSITIONS[params.composition], uniforms, defines, profile.plants);
+  vegetation.renderOrder = 1;
+  scene.add(vegetation);
+  uniforms.uRidges.value = terrain.ridges;
+  uniforms.uSummitA.value = terrain.summitsA;
+  uniforms.uSummitB.value = terrain.summitsB;
+  uniforms.uSeaLevel.value = terrain.seaLevel;
   const hex = /^#[0-9a-f]{6}$/i.test(params.tint) ? params.tint : '#ffffff';
   uniforms.uTint.value.set(...([1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as [number, number, number]));
 }
@@ -90,6 +112,10 @@ connect((state, live) => {
 setBiome();
 controller.update(1e6);
 
+// Estacionalidad: la pradera amarillea a finales de verano y reverdece en invierno.
+const dayOfYear = (Date.now() - Date.UTC(new Date().getUTCFullYear(), 0, 1)) / 86400000;
+uniforms.uDry.value = 0.5 + 0.5 * Math.cos(((dayOfYear - 235) / 365) * Math.PI * 2);
+
 const palette = createPalette();
 let elapsed = 0, drift = 0.13;
 
@@ -109,7 +135,7 @@ function frame(dt: number): void {
   const day = smooth(elevation, -9, 12);
   const gray = [0.08 + 0.53 * day, 0.11 + 0.56 * day, 0.19 + 0.55 * day];
   const amounts: Partial<Record<ColorName, number>> = {
-    zenith: 0.7, mid: 0.7, horizon: 0.65, haze: 0.65, cloudLit: 0.65, cloudShade: 0.55, sandLit: 0.25, sandShade: 0.18,
+    zenith: 0.7, mid: 0.7, horizon: 0.65, haze: 0.65, cloudLit: 0.65, cloudShade: 0.55, lightLit: 0.45, lightShade: 0.2,
   };
   for (const [name, amount] of Object.entries(amounts)) mix(palette[name as ColorName], gray, cover * amount);
 
@@ -147,6 +173,8 @@ function frame(dt: number): void {
     day: day * calm * 0.35,
     night: (1 - day) * calm * 0.3,
   });
+
+  overlay.visible = climate.rain > 0.01 || climate.snow > 0.01 || climate.wind > 0.22;
 
   renderer.render(scene, camera);
 }
