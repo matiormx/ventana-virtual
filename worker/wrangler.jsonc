@@ -4,6 +4,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-09-01",
   "workers_dev": true,
+  "preview_urls": false,
+  "routes": [{ "pattern": "tv.ngradio.es", "custom_domain": true }],
   "observability": { "enabled": true },
   "durable_objects": {
     "bindings": [{ "name": "COORDINATOR", "class_name": "WindowCoordinatorDO" }]
@@ -13,7 +15,7 @@
     {
       "binding": "DB",
       "database_name": "ventana-virtual-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "b92bac4b-5432-4e83-a361-ef302ff91f6f",
       "migrations_dir": "migrations"
     }
   ],

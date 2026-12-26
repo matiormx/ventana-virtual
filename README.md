@@ -35,26 +35,25 @@ npm run db:local && npm run assets:local && npm run dev
 
 ## Desplegar en Cloudflare
 
-R2 hay que activarlo una vez en el panel (pide un método de pago aunque el uso quepa en la capa gratuita).
+Cada push a `main` despliega con Workers Builds (raíz `/`, build `npm run build`, deploy `npm run deploy`).
+El Worker responde en https://tv.ngradio.es. D1, R2 y el dominio están declarados en `worker/wrangler.jsonc`.
+
+Si cambia el esquema, la migración se aplica aparte (el token de compilación no tiene permiso de D1):
 
 ```bash
-cd web-scene && npm ci && npm run build
-cd ../worker && npm ci
-npx wrangler login
-npx wrangler d1 create ventana-virtual-db      # copia el database_id a wrangler.jsonc
-npx wrangler r2 bucket create ventana-virtual-assets
-npm run db:remote
-npm run assets:remote
-npm run deploy
-npx wrangler secret put ADMIN_TOKEN            # un valor largo y aleatorio
+cd worker && npm ci && npx wrangler login && npm run db:remote
 ```
+
+Para poder forzar clima u hora hace falta el secreto: `cd worker && npx wrangler secret put ADMIN_TOKEN`.
+
+Para montarlo en otra cuenta: crea la D1 `ventana-virtual-db` y el bucket R2 `ventana-virtual-assets`, y cambia `database_id` y `routes`.
 
 ### Poner tu ubicación
 
 La ventana `sotano` se crea en Madrid. Cámbiala (`bearing` es hacia dónde "mira": 180 = sur):
 
 ```bash
-curl -X PUT https://TU-WORKER.workers.dev/api/v1/window/sotano/config \
+curl -X PUT https://tv.ngradio.es/api/v1/window/sotano/config \
   -H "Authorization: Bearer $ADMIN_TOKEN" \
   -d '{"latitude":40.4168,"longitude":-3.7038,"timezone":"Europe/Madrid","bearing":180}'
 ```
@@ -88,7 +87,7 @@ gh secret set ANDROID_KEY_PASSWORD
 
 Guarda `release.jks` fuera del repositorio.
 
-El despliegue desde Actions (**Deploy Worker**, manual) necesita `CLOUDFLARE_API_TOKEN` (permisos de Workers, D1 y R2), `CLOUDFLARE_ACCOUNT_ID` y `D1_DATABASE_ID`.
+El despliegue desde Actions (**Deploy Worker**, manual) necesita `CLOUDFLARE_API_TOKEN` (permisos de Workers, D1 y R2) y `CLOUDFLARE_ACCOUNT_ID`.
 
 ### Gradle Wrapper
 

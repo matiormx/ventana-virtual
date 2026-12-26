@@ -1,0 +1,8 @@
+{
+  "name": "ventana-virtual",
+  "private": true,
+  "scripts": {
+    "build": "cd web-scene && npm ci && npm run build && cd ../worker && npm ci",
+    "deploy": "cd worker && npm run assets:remote && npm run deploy"
+  }
+}
