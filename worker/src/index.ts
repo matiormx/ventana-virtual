@@ -52,6 +52,9 @@ export default {
       const m = ROUTE.exec(pathname);
       if (m) return await handleApi(request, env, m[1], m[2]);
       if (pathname.startsWith('/api/')) return json({ error: 'Ruta no encontrada' }, 404);
+      if (pathname === '/apk') {
+        return Response.redirect('https://github.com/matiormx/ventana-virtual/releases/latest/download/ventana-virtual.apk', 302);
+      }
       return await serveAsset(request, env, pathname);
     } catch (err) {
       if (err instanceof BadRequest) return json({ error: err.message }, 400);

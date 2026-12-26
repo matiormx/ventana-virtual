@@ -1,0 +1,150 @@
+import { PLACES } from './places';
+import type { FrameStyle, Quality } from './config';
+
+/** Preferencias de esta pantalla. Lo que falta sigue lo configurado en el servidor. */
+export interface Prefs {
+  biome?: string;
+  place?: string;
+  weather?: string;
+  hour?: number;
+  volume?: number;
+  rain?: number;
+  wind?: number;
+  birds?: number;
+  frame?: FrameStyle;
+  quality?: Quality;
+}
+
+export type Key = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back';
+
+const STORAGE = 'ventana:prefs';
+type Option = [value: string | number | undefined, label: string];
+const levels = (first: string): Option[] => [[undefined, first], ...[0, 25, 50, 75].map((v): Option => [v, v ? `${v} %` : 'Apagado'])];
+
+const ROWS: Array<{ key: keyof Prefs; label: string; options: Option[] }> = [
+  { key: 'biome', label: 'Paisaje', options: [[undefined, 'Automático'], ['dunes', 'Bahía'], ['coast', 'Acantilados']] },
+  { key: 'place', label: 'Ubicación', options: [[undefined, 'Automática'], ...PLACES.map((p): Option => [p.id, p.name])] },
+  { key: 'weather', label: 'Tiempo', options: [[undefined, 'Real'], ['clear', 'Despejado'], ['cloudy', 'Nublado'],
+    ['fog', 'Niebla'], ['rain', 'Lluvia'], ['storm', 'Tormenta'], ['snow', 'Nieve']] },
+  { key: 'hour', label: 'Hora', options: [[undefined, 'Real'],
+    ...Array.from({ length: 24 }, (_, h): Option => [h, `${String(h).padStart(2, '0')}:00`])] },
+  { key: 'volume', label: 'Volumen', options: [[undefined, 'Automático'], ...Array.from({ length: 11 }, (_, i): Option => [i * 10, `${i * 10} %`])] },
+  { key: 'rain', label: 'Sonido de lluvia', options: levels('100 %') },
+  { key: 'wind', label: 'Sonido de viento', options: levels('100 %') },
+  { key: 'birds', label: 'Pájaros', options: levels('100 %') },
+  { key: 'frame', label: 'Marco', options: [[undefined, 'Automático'], ['wood', 'Madera'], ['metal', 'Metal'], ['none', 'Sin marco']] },
+  { key: 'quality', label: 'Calidad', options: [[undefined, 'Automática'], ['low', 'Baja'], ['medium', 'Media'], ['high', 'Alta']] },
+];
+
+export function loadPrefs(): Prefs {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE) ?? '{}') as Record<string, unknown>;
+    const prefs: Record<string, unknown> = {};
+    // Solo se aceptan valores que el menú sabe mostrar.
+    for (const row of ROWS) {
+      if (row.options.some(([v]) => v !== undefined && v === saved?.[row.key])) prefs[row.key] = saved[row.key];
+    }
+    return prefs as Prefs;
+  } catch {
+    return {};
+  }
+}
+
+export function createMenu(prefs: Prefs, onChange: (changed?: keyof Prefs) => void) {
+  const box = document.createElement('div');
+  box.id = 'menu';
+  box.hidden = true;
+  document.body.append(box);
+  const values = prefs as Record<string, unknown>;
+  const RESET = ROWS.length, CLOSE = ROWS.length + 1;
+  let selected = 0;
+  let idle = 0;
+
+  const show = (open: boolean) => {
+    box.hidden = !open;
+    document.body.style.cursor = open ? 'default' : '';
+    clearTimeout(idle);
+    if (open) {
+      idle = window.setTimeout(() => show(false), 30_000);
+      render();
+    }
+  };
+
+  const save = () => {
+    try {
+      localStorage.setItem(STORAGE, JSON.stringify(prefs));
+    } catch {
+      // sin almacenamiento: dura hasta recargar
+    }
+  };
+
+  const change = (i: number, step: number) => {
+    const { key, options } = ROWS[i];
+    const at = Math.max(0, options.findIndex(([v]) => v === values[key]));
+    values[key] = options[(at + step + options.length) % options.length][0];
+    if (values[key] === undefined) delete values[key];
+    save();
+    onChange(key);
+  };
+
+  const activate = (i: number, step = 1) => {
+    if (i === CLOSE) return show(false);
+    if (i === RESET) {
+      const reload = prefs.quality !== undefined;
+      for (const { key } of ROWS) delete values[key];
+      save();
+      if (reload) return location.reload();
+      onChange();
+    } else change(i, step);
+    show(true);
+  };
+
+  function render(): void {
+    const row = (i: number, label: string, value: string) =>
+      `<div class="row${i === selected ? ' on' : ''}" data-i="${i}"><span>${label}</span>${value}</div>`;
+    box.innerHTML = '<h1>Ventana Virtual</h1>'
+      + ROWS.map((r, i) => row(i, r.label, `<b><button data-step="-1">‹</button>${
+        (r.options.find(([v]) => v === values[r.key]) ?? r.options[0])[1]}<button data-step="1">›</button></b>`)).join('')
+      + row(RESET, 'Restablecer todo', '') + row(CLOSE, 'Cerrar', '')
+      + '<p>Arriba y abajo para elegir, izquierda y derecha para cambiar, Atrás para salir.</p>';
+    box.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Devuelve true si la tecla se ha usado (la app de TV la necesita para "Atrás"). */
+  const key = (k: Key): boolean => {
+    if (box.hidden) {
+      if (k !== 'ok') return false;
+      show(true);
+      return true;
+    }
+    if (k === 'back') show(false);
+    else if (k === 'ok') activate(selected);
+    else if (k === 'left' || k === 'right') {
+      if (selected < ROWS.length) activate(selected, k === 'right' ? 1 : -1);
+    } else {
+      selected = (selected + (k === 'down' ? 1 : -1) + CLOSE + 1) % (CLOSE + 1);
+      show(true);
+    }
+    return true;
+  };
+
+  const KEYS: Record<string, Key> = {
+    ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right',
+    Enter: 'ok', ' ': 'ok', Escape: 'back', m: 'ok',
+  };
+  addEventListener('keydown', (e) => {
+    const k = KEYS[e.key];
+    if (k && key(k)) e.preventDefault();
+  });
+  addEventListener('click', (e) => {
+    const target = e.target as HTMLElement;
+    const item = target.closest<HTMLElement>('.row');
+    if (item) {
+      selected = Number(item.dataset.i);
+      activate(selected, Number(target.dataset.step ?? 1));
+    } else if (box.hidden) show(true);
+    else if (!box.contains(target) && target.isConnected) show(false);
+  });
+
+  return { key };
+}

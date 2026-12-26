@@ -69,14 +69,6 @@ export function makeAudio(dir) {
   let d = 0;
   wav(`${dir}/day.wav`, loop(12, (_t, i) => { d += (noise() - d) * 0.08; return birds[i] + d * 0.08; }));
 
-  wav(`${dir}/night.wav`, loop(12, (t) => {
-    const chirp = (rate, f, offset) => {
-      const p = (t * rate + offset) % 1;
-      return p < 0.4 ? Math.sin(2 * Math.PI * f * t) * Math.max(0, Math.sin(p * 2 * Math.PI * 8)) : 0;
-    };
-    return chirp(1.5, 4300, 0) * 0.5 + chirp(1.25, 3900, 0.45) * 0.3 + noise() * 0.015;
-  }));
-
   let t1 = 0, t2 = 0;
   const thunder = new Float64Array(SR * 5);
   for (let i = 0; i < thunder.length; i++) {

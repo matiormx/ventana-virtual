@@ -1,6 +1,7 @@
 /** Controlador de clima y hora: combina servidor, prueba local y transiciones suaves. */
 import { sunAt } from '../../shared/solar';
-import { WEATHER_TYPES, type WeatherType, type WindowState } from '../../shared/types';
+import type { Place } from './places';
+import { WEATHER_TYPES, type Weather, type WeatherType, type WindowState } from '../../shared/types';
 
 export interface Climate { cloud: number; wind: number; fog: number; rain: number; snow: number; storm: number }
 
@@ -12,6 +13,18 @@ const TARGETS: Record<WeatherType, { cloud: number; precip: number; wind: number
   snow: { cloud: 0.8, precip: 0.65, wind: 0.2, fog: 0.2 },
   storm: { cloud: 1, precip: 1, wind: 0.8, fog: 0.15 },
 };
+
+/** Instante de hoy a la hora dada, en la zona de la ubicación elegida (o la del aparato). */
+function todayAt(hour: number, tz?: string): number {
+  const now = Date.now();
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
+    hour: 'numeric', minute: 'numeric', second: 'numeric',
+  }).formatToParts(now);
+  const g = (t: string) => Number(parts.find((p) => p.type === t)!.value);
+  const offset = Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) - Math.floor(now / 1000) * 1000;
+  return Date.UTC(g('year'), g('month') - 1, g('day')) + hour * 3600_000 - offset;
+}
 
 export class Controller {
   state: WindowState | null = null;
@@ -25,6 +38,9 @@ export class Controller {
   azimuth = 180;
   private previewWeather: WeatherType | null = null;
   private previewHour: number | null = null;
+  /** Ubicación elegida en esta pantalla; null = la del servidor. */
+  place: Place | null = null;
+  placeWeather: Weather | null = null;
 
   setPreview(weather: string | null, hour: number | null): void {
     this.previewWeather = WEATHER_TYPES.includes(weather as WeatherType) ? (weather as WeatherType) : null;
@@ -36,7 +52,7 @@ export class Controller {
   }
 
   private target(): Climate {
-    const w = this.state?.weather;
+    const w = this.place ? this.placeWeather : this.state?.weather;
     const type = this.previewWeather ?? w?.weatherType ?? 'clear';
     const t = this.previewWeather || !w
       ? TARGETS[type]
@@ -50,11 +66,9 @@ export class Controller {
   }
 
   private sunTarget(): { elevation: number; azimuth: number } {
-    const loc = this.state?.location ?? { lat: 40.4, lon: -3.7 };
+    const loc = this.place ?? this.state?.location ?? { lat: 40.4, lon: -3.7 };
     if (this.previewHour !== null) {
-      const d = new Date();
-      d.setHours(0, 0, 0, 0);
-      return sunAt(d.getTime() + this.previewHour * 3600_000, loc.lat, loc.lon);
+      return sunAt(todayAt(this.previewHour, this.place?.tz), loc.lat, loc.lon);
     }
     const now = Date.now() + this.clockOffset;
     const o = this.state?.override;

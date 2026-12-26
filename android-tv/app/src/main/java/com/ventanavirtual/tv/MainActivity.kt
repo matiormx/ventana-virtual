@@ -158,13 +158,26 @@ class MainActivity : Activity() {
                 if (!down) openSettings()
                 return true
             }
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                if (down) sendKey(when (event.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_UP -> "up"
+                    KeyEvent.KEYCODE_DPAD_DOWN -> "down"
+                    KeyEvent.KEYCODE_DPAD_LEFT -> "left"
+                    else -> "right"
+                })
+                return true
+            }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
                 if (down && event.repeatCount == 0) {
                     okPressed = true
                     handler.postDelayed(longOk, 700)
                 } else if (!down) {
                     handler.removeCallbacks(longOk)
-                    if (okPressed) Toast.makeText(this, R.string.hint, Toast.LENGTH_SHORT).show()
+                    // OK corto: menú de la escena. Si aún no está cargada, se explica la pulsación larga.
+                    if (okPressed) sendKey("ok") { used ->
+                        if (!used) Toast.makeText(this, R.string.hint, Toast.LENGTH_SHORT).show()
+                    }
                     okPressed = false
                 }
                 return true
@@ -173,8 +186,19 @@ class MainActivity : Activity() {
         return super.dispatchKeyEvent(event)
     }
 
+    /** Pasa una tecla del mando al menú de la escena web. */
+    private fun sendKey(key: String, done: (Boolean) -> Unit = {}) {
+        val view = web
+        if (view == null || failed) return done(false)
+        view.evaluateJavascript("!!(window.ventana&&window.ventana.key&&window.ventana.key('$key'))") { done(it == "true") }
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        sendKey("back") { used -> if (!used) exitOnSecondBack() }
+    }
+
+    private fun exitOnSecondBack() {
         val now = SystemClock.elapsedRealtime()
         if (now - lastBack < 2000) {
             finish()

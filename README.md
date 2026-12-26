@@ -95,7 +95,9 @@ Incluido completo, con `gradle-wrapper.jar`. Para regenerarlo: `cd android-tv &&
 
 ## En la TV
 
-- **Mantén OK** (o pulsa Menú) para los ajustes. **Atrás dos veces** para salir.
+- **OK** abre el menú sobre la escena: paisaje, ubicación, tiempo, hora, sonidos, marco y calidad. Flechas para moverte, **Atrás** para cerrar. En un navegador, haz clic.
+- **Mantén OK** (o pulsa Menú) para los ajustes de la app (servidor y ventana). **Atrás dos veces** para salir.
+- Descarga del APK: https://tv.ngradio.es/apk
 - La primera vez pide la URL del Worker (solo `https://`).
 - "Guardar y ver" aplica la prueba solo en esa TV; "Forzar en todas" la envía al servidor (necesita token).
 - Si la TV va justa, usa calidad **Baja**. Los datos de diagnóstico están ocultos salvo que los actives en los ajustes (o con `?debug=1`).

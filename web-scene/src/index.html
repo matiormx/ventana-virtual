@@ -23,6 +23,16 @@
     border-image:linear-gradient(175deg,#3a3f45,#1c1f23 40%,#24282d 80%,#353a40) 1;border-width:1.1vmin 1.1vmin 1.6vmin}
   [data-frame=none] #frame{display:none}
 
+  #menu{position:fixed;right:4vmin;top:50%;transform:translateY(-50%);width:min(92vw,520px);max-height:90vh;
+    overflow:auto;box-sizing:border-box;padding:14px;border-radius:16px;background:rgba(14,18,28,.86);
+    color:#fff;font:clamp(14px,2.6vmin,24px)/1.3 system-ui,sans-serif;cursor:default}
+  #menu[hidden]{display:none}
+  #menu h1{margin:4px 10px 10px;font-size:1.15em}
+  #menu .row{display:flex;justify-content:space-between;gap:12px;padding:.42em 10px;border-radius:8px;cursor:pointer}
+  #menu .row.on{background:#fff;color:#111}
+  #menu .row b{font-weight:600;white-space:nowrap}
+  #menu .row button{all:unset;padding:0 .5em;cursor:pointer}
+  #menu p{margin:10px 10px 2px;opacity:.65;font-size:.75em}
   #debug{position:fixed;left:4vmin;top:4vmin;font:13px monospace;color:#fff;text-shadow:0 0 3px #000;white-space:pre}
 </style>
 </head>

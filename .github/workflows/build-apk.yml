@@ -42,6 +42,11 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+      # La misma firma de depuración en cada compilación, para poder actualizar sin desinstalar.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: debug-keystore-v1
       - run: chmod +x gradlew
       - run: ./gradlew --no-daemon assembleDebug
       - uses: actions/upload-artifact@v4
@@ -69,3 +74,23 @@ jobs:
           name: ventana-virtual-release
           path: android-tv/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
+
+  publish:
+    name: Publicar APK (tv.ngradio.es/apk)
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [check, apk]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ventana-virtual-debug
+      - name: Publicar release
+        run: |
+          mv app-debug.apk ventana-virtual.apk
+          gh release create "v$GITHUB_RUN_NUMBER" ventana-virtual.apk --latest --target "$GITHUB_SHA" \
+            --title "Ventana Virtual $GITHUB_RUN_NUMBER" --notes "APK de depuración para Android TV."

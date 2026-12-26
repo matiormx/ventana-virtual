@@ -7,13 +7,17 @@ import { Controller, Lightning } from './controller';
 import { COMPOSITIONS, generateTerrain, LAYERS, noiseTexture, SUMMITS } from './terrain';
 import { createVegetation } from './vegetation';
 import { connect } from './net';
+import { createMenu, loadPrefs, type Prefs } from './menu';
+import { PLACES, watchWeather } from './places';
 import { COLOR_NAMES, createPalette, samplePalette, type ColorName } from './palette';
 import { landShader, screenVertex } from './shaders/land';
 import { overlayShader } from './shaders/weather';
 
-const profile = PROFILES[config.quality];
+const prefs = loadPrefs();
+const quality = prefs.quality ?? config.quality;
+const profile = PROFILES[quality];
 const canvas = document.getElementById('scene') as HTMLCanvasElement;
-document.body.dataset.frame = config.frame;
+document.body.dataset.frame = prefs.frame ?? config.frame;
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' });
 const pixelRatio = Math.min(devicePixelRatio || 1, profile.pixelRatio);
@@ -68,7 +72,8 @@ const lightning = new Lightning(() => ambience.thunder());
 
 let biomeKey = '';
 function setBiome(): void {
-  const local = config.biome ? BIOMES[config.biome] : undefined;
+  const chosen = prefs.biome ?? config.biome;
+  const local = chosen ? BIOMES[chosen] : undefined;
   const remote = controller.state?.scene;
   const candidate: BiomeParams | null | undefined = local ?? remote?.params ?? BIOMES[remote?.biomeId ?? 'dunes'];
   // Datos antiguos o desconocidos en D1 o en la caché: se vuelve a las dunas.
@@ -96,7 +101,23 @@ function setBiome(): void {
 }
 
 const query = new URLSearchParams(location.search);
-controller.setPreview(query.get('weather'), query.has('hour') ? Number(query.get('hour')) : null);
+const urlWeather = query.get('weather');
+const urlHour = query.has('hour') ? Number(query.get('hour')) : null;
+let stopWeather = () => {};
+
+function applyPrefs(changed?: keyof Prefs): void {
+  if (changed === 'quality') return location.reload();
+  controller.setPreview(prefs.weather ?? urlWeather, prefs.hour ?? urlHour);
+  document.body.dataset.frame = prefs.frame ?? config.frame;
+  setBiome();
+  if (changed === 'place' || changed === undefined) {
+    stopWeather();
+    const place = PLACES.find((p) => p.id === prefs.place) ?? null;
+    controller.place = place;
+    controller.placeWeather = null;
+    if (place) stopWeather = watchWeather(place, (w) => (controller.placeWeather = w));
+  }
+}
 (window as unknown as { ventana: object }).ventana = {
   preview: (weather: string | null, hour: number | null) => controller.setPreview(weather, hour),
 };
@@ -109,8 +130,10 @@ connect((state, live) => {
   if (first) controller.update(1e6);
   first = false;
 });
-setBiome();
+applyPrefs();
 controller.update(1e6);
+const menu = createMenu(prefs, applyPrefs);
+(window as unknown as { ventana: { key?: typeof menu.key } }).ventana.key = menu.key;
 
 // Estacionalidad: la pradera amarillea a finales de verano y reverdece en invierno.
 const dayOfYear = (Date.now() - Date.UTC(new Date().getUTCFullYear(), 0, 1)) / 86400000;
@@ -123,6 +146,9 @@ const smooth = THREE.MathUtils.smoothstep;
 const mix = (target: number[], other: number[], t: number) => {
   for (let i = 0; i < 3; i++) target[i] += (other[i] - target[i]) * t;
 };
+
+const volume = () => (prefs.volume ?? (config.volume ?? controller.state?.volume ?? 0.4) * 100) / 100;
+const level = (k: 'rain' | 'wind' | 'birds') => (prefs[k] ?? 100) / 100;
 
 function frame(dt: number): void {
   elapsed = (elapsed + dt) % 3600;
@@ -166,12 +192,10 @@ function frame(dt: number): void {
   uniforms.uFlash.value = lightning.update(dt, climate.storm);
   uniforms.uFlashX.value = lightning.x;
 
-  const calm = (1 - climate.rain) * (1 - climate.snow);
-  ambience.update(config.volume ?? controller.state?.volume ?? 0.4, {
-    rain: climate.rain,
-    wind: 0.08 + climate.wind * 0.9,
-    day: day * calm * 0.35,
-    night: (1 - day) * calm * 0.3,
+  ambience.update(volume(), {
+    rain: climate.rain * level('rain'),
+    wind: (0.08 + climate.wind * 0.9) * level('wind'),
+    day: day * (1 - climate.rain) * (1 - climate.snow) * 0.35 * level('birds'),
   });
 
   overlay.visible = climate.rain > 0.01 || climate.snow > 0.01 || climate.wind > 0.22;
@@ -203,7 +227,7 @@ function tick(now: number): void {
   last = now;
   frame(Math.min(dt, 0.1));
   if (debug && (frames++, now - fpsTime > 1000)) {
-    debug.textContent = `${Math.round((frames * 1000) / (now - fpsTime))} fps · ${config.quality}`
+    debug.textContent = `${Math.round((frames * 1000) / (now - fpsTime))} fps · ${quality}`
       + `\n${controller.state?.weather.source ?? 'sin datos'} · sol ${controller.elevation.toFixed(1)}°`;
     frames = 0;
     fpsTime = now;
@@ -214,7 +238,9 @@ requestAnimationFrame(tick);
 canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 // En navegadores de escritorio el audio necesita un gesto.
-addEventListener('keydown', () => ambience.update(config.volume ?? controller.state?.volume ?? 0.4, { rain: 0, wind: 0.2, day: 0, night: 0 }));
+const wake = () => ambience.update(volume(), { rain: 0, wind: 0.2 * level('wind'), day: 0 });
+addEventListener('keydown', wake);
+addEventListener('pointerdown', wake);
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch((err) => console.warn('Sin Service Worker', err));

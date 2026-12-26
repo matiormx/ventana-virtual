@@ -30,7 +30,7 @@ async function networkFirst(request, fallbackKey) {
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (e.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname === '/apk') return;
   if (e.request.mode === 'navigate') {
     e.respondWith(networkFirst(e.request, '/'));
   } else if (url.pathname.startsWith('/api/')) {

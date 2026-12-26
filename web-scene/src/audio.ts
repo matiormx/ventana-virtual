@@ -1,4 +1,4 @@
-type Track = 'rain' | 'wind' | 'day' | 'night';
+type Track = 'rain' | 'wind' | 'day';
 
 /** Mezclador ambiente: bucles siempre sonando y crossfade por ganancia. */
 export class Ambience {
@@ -44,7 +44,7 @@ export class Ambience {
     let ctx: AudioContext | null = null;
     try {
       ctx = new AudioContext();
-      const names: Track[] = ['rain', 'wind', 'day', 'night'];
+      const names: Track[] = ['rain', 'wind', 'day'];
       const buffers = await Promise.all(names.map((n) => this.load(ctx!, n)));
       this.thunderBuffer = await this.load(ctx, 'thunder');
       const master = ctx.createGain();
