@@ -51,6 +51,12 @@ export default {
     try {
       const m = ROUTE.exec(pathname);
       if (m) return await handleApi(request, env, m[1], m[2]);
+      // Ubicación aproximada de quien pregunta (la deduce Cloudflare de la conexión). No se guarda.
+      if (pathname === '/api/v1/here' && request.method === 'GET') {
+        const { city, latitude, longitude, timezone } = (request.cf ?? {}) as IncomingRequestCfProperties;
+        if (!latitude || !longitude) return json({ error: 'Ubicación desconocida' }, 404);
+        return json({ city, lat: Number(latitude), lon: Number(longitude), tz: timezone });
+      }
       if (pathname.startsWith('/api/')) return json({ error: 'Ruta no encontrada' }, 404);
       if (pathname === '/apk') {
         return Response.redirect('https://github.com/matiormx/ventana-virtual/releases/latest/download/ventana-virtual.apk', 302);

@@ -157,7 +157,7 @@ function applyPrefs(changed?: keyof Prefs): void {
   setBiome();
   if (changed === 'place' || changed === undefined) {
     stopWeather();
-    const place = PLACES.find((p) => p.id === prefs.place) ?? null;
+    const place = prefs.place === 'custom' ? prefs.custom ?? null : PLACES.find((p) => p.id === prefs.place) ?? null;
     controller.place = place;
     controller.placeWeather = null;
     if (place) stopWeather = watchWeather(place, (w) => (controller.placeWeather = w));
