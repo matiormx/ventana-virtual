@@ -90,7 +90,7 @@ function setBiome(): void {
   const wanted = prefs.biome ?? config.biome ?? state?.params?.composition ?? state?.biomeId;
   const wantPorch = wanted === 'porch' || !wanted || !(wanted in COMPOSITIONS);
   if (porch && !wantPorch) {
-    scene.remove(porch.group);
+    scene.remove(porch.mesh);
     porch.dispose();
     porch = null;
     biomeKey = '';
@@ -99,8 +99,8 @@ function setBiome(): void {
   if (wantPorch) {
     if (porch) return;
     removeVegetation();
-    porch = createPorch(uniforms, defines, quality === 'low' ? 1280 : quality === 'high' ? 1920 : 1600);
-    scene.add(porch.group);
+    porch = createPorch();
+    scene.add(porch.mesh);
     return;
   }
   const chosen = prefs.biome ?? config.biome;
@@ -144,6 +144,7 @@ function applyTime(): void {
 function applyPrefs(changed?: keyof Prefs): void {
   if (changed === 'quality') return location.reload();
   applyTime();
+  post.setFilm(prefs.film !== 'off');
   document.body.dataset.frame = prefs.frame ?? config.frame;
   setBiome();
   if (changed === 'place' || changed === undefined) {
@@ -180,6 +181,7 @@ uniforms.uDry.value = 0.5 + 0.5 * Math.cos(((dayOfYear - 235) / 365) * Math.PI *
 const frameElement = document.getElementById('frame')!;
 let frameDim = 1;
 const palette = createPalette();
+let lamp = 0;
 let elapsed = 0, drift = 0.13;
 
 const smooth = THREE.MathUtils.smoothstep;
@@ -240,7 +242,7 @@ function frame(dt: number): void {
   const roof = (prefs.roof ?? 'wood') === 'metal' ? 'roofMetal' : 'roofWood';
   ambience.update(volume(), {
     birds: day * (1 - climate.rain) * (1 - climate.snow) * 0.5 * level('birds'),
-    waves: porch ? 0 : (0.35 + climate.wind * 0.5) * (1 - climate.rain * 0.4) * level('waves'),
+    waves: (porch ? 0.18 : 0.35 + climate.wind * 0.5) * (1 - climate.rain * 0.4) * level('waves'),
     rain: porch ? rain * 0.35 : rain,
     [roof]: porch ? rain : 0,
     wind: Math.max(0, climate.wind - 0.1) * (porch ? 0.6 : 1) * level('wind'),
@@ -252,19 +254,41 @@ function frame(dt: number): void {
   // Exposición: el ojo se abre de noche y se cierra un poco con el sol alto.
   const exposure = 1.16 - 0.14 * day + 0.08 * cover * day - climate.storm * 0.24 - uniforms.uFlash.value * 0.15;
   // De noche la imagen (y el marco) se atenúan para poder dormir.
-  const dim = 1 - uniforms.uNight.value * (1 - (prefs.nightLight ?? 30) / 100);
+  const light = (prefs.nightLight ?? 30) / 100;
+  const dim = 1 - uniforms.uNight.value * (1 - (porch ? Math.min(1, light * 2) : light));
   if (Math.abs(dim - frameDim) > 0.01) {
     frameDim = dim;
     frameElement.style.filter = `brightness(${dim.toFixed(2)})`;
   }
-  post.render(scene, exposure, 0.26 * (1 - climate.fog * 0.5), dim);
+  if (porch) {
+    // El farol se enciende al oscurecer y se apaga a medianoche, salvo que se elija otra cosa.
+    const hour = controller.hour;
+    const dark = elevation < 1 || climate.storm > 0.5;
+    const want = prefs.lantern === 'on' ? 1 : prefs.lantern === 'off' ? 0 : dark && hour >= 12 ? 1 : 0;
+    lamp += (want - lamp) * (first ? 1 : 1 - Math.exp(-dt / 2));
+    porch.update({
+      aspect: uniforms.uAspect.value, time: elapsed, elevation, cover, cloud: climate.cloud, rain: climate.rain,
+      snow: climate.snow, snowpack: controller.snowpack, fog: climate.fog, wind: climate.wind, wet: controller.wet,
+      flash: uniforms.uFlash.value, lamp,
+    });
+    overlay.visible = false;
+  }
+  post.render(scene, porch ? 1 : exposure, porch ? 0.22 * lamp * (1 - day) : 0.26 * (1 - climate.fog * 0.5), dim, porch !== null);
 }
 
+/** La escena se dibuja siempre en 16:9 y llena el marco ampliándose: lo que no cabe se recorta, nunca se deforma. */
+const ASPECT = 16 / 9;
 function resize(): void {
-  renderer.setSize(innerWidth, innerHeight, false);
-  post.setSize(Math.round(innerWidth * pixelRatio), Math.round(innerHeight * pixelRatio));
-  uniforms.uAspect.value = innerWidth / Math.max(innerHeight, 1);
-  uniforms.uPixel.value = 1 / Math.max(innerHeight * pixelRatio, 1);
+  const width = Math.ceil(Math.max(innerWidth, innerHeight * ASPECT));
+  const height = Math.ceil(Math.max(innerHeight, innerWidth / ASPECT));
+  Object.assign(canvas.style, {
+    width: `${width}px`, height: `${height}px`,
+    left: `${Math.round((innerWidth - width) / 2)}px`, top: `${Math.round((innerHeight - height) / 2)}px`,
+  });
+  renderer.setSize(width, height, false);
+  post.setSize(Math.round(width * pixelRatio), Math.round(height * pixelRatio));
+  uniforms.uAspect.value = width / Math.max(height, 1);
+  uniforms.uPixel.value = 1 / Math.max(height * pixelRatio, 1);
 }
 addEventListener('resize', resize);
 resize();

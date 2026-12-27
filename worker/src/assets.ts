@@ -3,7 +3,7 @@ import type { Env } from './env';
 const TYPES: Record<string, string> = {
   html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8',
   css: 'text/css; charset=utf-8', json: 'application/json', wav: 'audio/wav',
-  ogg: 'audio/ogg', mp3: 'audio/mpeg', png: 'image/png', svg: 'image/svg+xml',
+  ogg: 'audio/ogg', mp3: 'audio/mpeg', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml',
 };
 
 export function cacheControl(key: string): string {

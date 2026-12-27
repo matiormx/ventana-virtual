@@ -16,8 +16,10 @@ export interface Prefs {
   leaves?: number;
   thunder?: number;
   roof?: 'wood' | 'metal';
+  lantern?: 'on' | 'off';
   frame?: FrameStyle;
   quality?: Quality;
+  film?: 'off';
 }
 
 export type Key = 'up' | 'down' | 'left' | 'right' | 'ok' | 'back';
@@ -43,7 +45,9 @@ const ROWS: Array<{ key: keyof Prefs; label: string; options: Option[] }> = [
   { key: 'leaves', label: 'Hojas', options: levels('100 %') },
   { key: 'thunder', label: 'Truenos', options: levels('100 %') },
   { key: 'roof', label: 'Tejado del porche', options: [[undefined, 'Madera'], ['metal', 'Chapa']] },
+  { key: 'lantern', label: 'Farol del porche', options: [[undefined, 'Automático'], ['on', 'Encendido'], ['off', 'Apagado']] },
   { key: 'frame', label: 'Marco', options: [[undefined, 'Automático'], ['wood', 'Madera'], ['metal', 'Metal'], ['none', 'Sin marco']] },
+  { key: 'film', label: 'Filtro de cine', options: [[undefined, 'Sí'], ['off', 'No']] },
   { key: 'quality', label: 'Calidad', options: [[undefined, 'Automática'], ['low', 'Baja'], ['medium', 'Media'], ['high', 'Alta']] },
 ];
 

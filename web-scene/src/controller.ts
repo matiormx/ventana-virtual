@@ -48,6 +48,14 @@ export class Controller {
     this.previewHour = hour !== null && hour >= 0 && hour < 24 ? hour : null;
   }
 
+  /** Hora local (0-24) de la escena, respetando la hora manual. */
+  get hour(): number {
+    if (this.previewHour !== null) return this.previewHour;
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: this.place?.tz, hourCycle: 'h23', hour: 'numeric' })
+      .format(Date.now() + this.clockOffset);
+    return Number(parts);
+  }
+
   get bearing(): number {
     return this.state?.location.bearing ?? 180;
   }
