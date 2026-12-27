@@ -7,6 +7,7 @@ import { Controller, Lightning } from './controller';
 import { COMPOSITIONS, generateTerrain, LAYERS, noiseTexture, SUMMITS } from './terrain';
 import { createVegetation } from './vegetation';
 import { connect } from './net';
+import { createPorch } from './porch';
 import { createPost } from './post';
 import { createTestBar } from './testbar';
 import { createMenu, loadPrefs, type Prefs } from './menu';
@@ -63,6 +64,7 @@ const fullscreen = (fragmentShader: string, order: number, transparent: boolean)
 };
 // Tres pasadas: paisaje (opaco), vegetación instanciada y meteorología por delante.
 const land = fullscreen(landShader, 0, false);
+// La meteorología cae por delante del bosque pero por detrás del porche (orden 3).
 const overlay = fullscreen(overlayShader, 2, true);
 const scene = new THREE.Scene();
 scene.add(land, overlay);
@@ -74,7 +76,30 @@ const ambience = new Ambience();
 const lightning = new Lightning(() => ambience.thunder());
 
 let biomeKey = '';
+let porch: ReturnType<typeof createPorch> | null = null;
+function removeVegetation(): void {
+  if (!vegetation) return;
+  scene.remove(vegetation);
+  vegetation.geometry.dispose();
+  vegetation.material.dispose();
+  vegetation = null;
+}
 function setBiome(): void {
+  const wantPorch = (prefs.biome ?? config.biome) === 'porch';
+  if (porch && !wantPorch) {
+    scene.remove(porch.group);
+    porch.dispose();
+    porch = null;
+    biomeKey = '';
+  }
+  land.visible = !wantPorch;
+  if (wantPorch) {
+    if (porch) return;
+    removeVegetation();
+    porch = createPorch(uniforms, defines, quality === 'low' ? 1280 : quality === 'high' ? 1920 : 1600);
+    scene.add(porch.group);
+    return;
+  }
   const chosen = prefs.biome ?? config.biome;
   const local = chosen ? BIOMES[chosen] : undefined;
   const remote = controller.state?.scene;
@@ -87,11 +112,7 @@ function setBiome(): void {
   const terrain = generateTerrain(COMPOSITIONS[params.composition], profile.ridgeSamples);
   uniforms.uRidges.value?.dispose();
   uniforms.uShore.value = terrain.shore;
-  if (vegetation) {
-    scene.remove(vegetation);
-    vegetation.geometry.dispose();
-    vegetation.material.dispose();
-  }
+  removeVegetation();
   vegetation = createVegetation(COMPOSITIONS[params.composition], uniforms, defines, profile.plants);
   vegetation.renderOrder = 1;
   scene.add(vegetation);
@@ -164,7 +185,7 @@ const mix = (target: number[], other: number[], t: number) => {
 };
 
 const volume = () => (prefs.volume ?? (config.volume ?? controller.state?.volume ?? 0.4) * 100) / 100;
-const level = (k: 'rain' | 'wind' | 'birds') => (prefs[k] ?? 100) / 100;
+const level = (k: 'rain' | 'wind' | 'birds' | 'waves' | 'leaves' | 'thunder') => (prefs[k] ?? 100) / 100;
 
 function frame(dt: number): void {
   elapsed = (elapsed + dt) % 3600;
@@ -211,11 +232,17 @@ function frame(dt: number): void {
   uniforms.uFlash.value = lightning.update(dt, climate.storm);
   uniforms.uFlashX.value = lightning.x;
 
+  // En el porche la lluvia suena sobre el tejado y no hay mar.
+  const rain = climate.rain * level('rain');
+  const roof = (prefs.roof ?? 'wood') === 'metal' ? 'roofMetal' : 'roofWood';
   ambience.update(volume(), {
-    rain: climate.rain * level('rain'),
-    wind: (0.08 + climate.wind * 0.9) * level('wind'),
-    day: day * (1 - climate.rain) * (1 - climate.snow) * 0.35 * level('birds'),
-  });
+    birds: day * (1 - climate.rain) * (1 - climate.snow) * 0.5 * level('birds'),
+    waves: porch ? 0 : (0.35 + climate.wind * 0.5) * (1 - climate.rain * 0.4) * level('waves'),
+    rain: porch ? rain * 0.35 : rain,
+    [roof]: porch ? rain : 0,
+    wind: Math.max(0, climate.wind - 0.1) * (porch ? 0.6 : 1) * level('wind'),
+    leaves: Math.min(1, 0.1 + climate.wind * 1.1) * (porch ? 0.9 : 0.3) * (1 - climate.snow * 0.6) * level('leaves'),
+  }, level('thunder'));
 
   overlay.visible = climate.rain > 0.01 || climate.snow > 0.01 || climate.wind > 0.22;
 
@@ -267,7 +294,7 @@ requestAnimationFrame(tick);
 canvas.addEventListener('webglcontextlost', (e) => e.preventDefault());
 canvas.addEventListener('webglcontextrestored', () => location.reload());
 // En navegadores de escritorio el audio necesita un gesto.
-const wake = () => ambience.update(volume(), { rain: 0, wind: 0.2 * level('wind'), day: 0 });
+const wake = () => ambience.update(volume(), {});
 addEventListener('keydown', wake);
 addEventListener('pointerdown', wake);
 

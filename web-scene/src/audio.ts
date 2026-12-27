@@ -1,19 +1,27 @@
-type Track = 'rain' | 'wind' | 'day';
+/** Mezclador de grabaciones reales (ver assets/sounds/CREDITS.md). */
+export type Track = 'birds' | 'waves' | 'rain' | 'roofWood' | 'roofMetal' | 'wind' | 'leaves';
+export type Levels = Record<Track, number>;
 
-/** Grabaciones reales (ver assets/birds/CREDITS.md). Suenan al azar, fundidas entre sí. */
-const BIRDS = ['birds-1.mp3', 'birds-2.mp3', 'birds-3.mp3', 'birds-4.mp3'];
-const CROSSFADE = 4;
+/** Varias grabaciones en un canal se alternan al azar, fundidas entre sí. */
+const FILES: Record<Track, string[]> = {
+  birds: ['birds-1', 'birds-2', 'birds-3', 'birds-4'],
+  waves: ['waves-1', 'waves-2'],
+  rain: ['rain-1', 'rain-2'],
+  roofWood: ['roof-wood'],
+  roofMetal: ['roof-metal'],
+  wind: ['wind-1', 'wind-2'],
+  leaves: ['leaves'],
+};
+const THUNDER = ['thunder-1', 'thunder-2', 'thunder-3'];
+const CROSSFADE = 3;
 
-/** Mezclador ambiente: bucles siempre sonando y crossfade por ganancia. */
+interface Channel { gain: GainNode; next: number; last: number; playing: boolean }
+
 export class Ambience {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private readonly gains = new Map<Track, GainNode>();
-  private thunderBuffer: AudioBuffer | null = null;
-  private starting = false;
-  private lastBird = -1;
-  /** Instante del reloj de audio en que debe entrar la siguiente grabación. */
-  private nextBird = 0;
+  private readonly channels = new Map<Track, Channel>();
+  private thunderLevel = 1;
 
   constructor() {
     // Sin sonido cuando la app de la TV pasa a segundo plano.
@@ -22,97 +30,100 @@ export class Ambience {
     });
   }
 
-  /** Con volumen 0 no se descarga ni se crea nada. */
-  update(volume: number, levels: Record<Track, number>): void {
-    if (volume > 0 && !this.ctx && !this.starting) void this.start();
-    if (!this.ctx || !this.master) return;
-    if (this.ctx.state === 'suspended') void this.ctx.resume();
-    const t = this.ctx.currentTime;
+  /** Con volumen 0 no se descarga ni se crea nada; cada canal se carga cuando hace falta. */
+  update(volume: number, levels: Partial<Levels>, thunder = this.thunderLevel): void {
+    this.thunderLevel = thunder;
+    if (volume > 0 && !this.ctx) {
+      try {
+        this.ctx = new AudioContext();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0;
+        this.master.connect(this.ctx.destination);
+      } catch (err) {
+        console.warn('Audio no disponible', err);
+        return;
+      }
+    }
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    if (ctx.state === 'suspended') void ctx.resume();
+    const t = ctx.currentTime;
     this.master.gain.setTargetAtTime(volume, t, 0.5);
-    for (const [name, gain] of this.gains) gain.gain.setTargetAtTime(levels[name], t, 2.5);
-    // De noche o con los pájaros apagados no se carga nada.
-    if (levels.day > 0.005 && t >= this.nextBird) void this.playBird();
+    for (const track of Object.keys(FILES) as Track[]) {
+      const level = levels[track] ?? 0;
+      let channel = this.channels.get(track);
+      if (!channel) {
+        if (level <= 0.005) continue;
+        const gain = ctx.createGain();
+        gain.gain.value = 0;
+        gain.connect(this.master);
+        channel = { gain, next: 0, last: -1, playing: false };
+        this.channels.set(track, channel);
+      }
+      channel.gain.gain.setTargetAtTime(level, t, 1.5);
+      if (level > 0.005 && t >= channel.next) void this.play(track, channel);
+    }
   }
 
-  private async playBird(): Promise<void> {
-    const ctx = this.ctx!;
-    const out = this.gains.get('day')!;
-    this.nextBird = Infinity;
-    // Cualquiera menos la que acaba de sonar.
-    let pick = Math.floor(Math.random() * (BIRDS.length - (this.lastBird < 0 ? 0 : 1)));
-    if (this.lastBird >= 0 && pick >= this.lastBird) pick++;
-    this.lastBird = pick;
-    try {
-      const buffer = await this.load(ctx, BIRDS[pick]);
+  thunder(): void {
+    if (!this.ctx || !this.master || this.thunderLevel <= 0) return;
+    const ctx = this.ctx;
+    const delay = 0.6 + Math.random() * 2;
+    const file = THUNDER[Math.floor(Math.random() * THUNDER.length)];
+    const asked = ctx.currentTime;
+    void this.load(ctx, file).then((buffer) => {
       const src = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      gain.gain.value = this.thunderLevel;
+      src.buffer = buffer;
+      src.connect(gain);
+      gain.connect(this.master!);
+      src.start(Math.max(ctx.currentTime, asked + delay));
+    }).catch((err) => console.warn('Trueno no disponible', err));
+  }
+
+  private async load(ctx: AudioContext, name: string): Promise<AudioBuffer> {
+    // preview.html lleva las pistas incrustadas.
+    const inline = (window as unknown as { VENTANA_AUDIO?: Record<string, string> }).VENTANA_AUDIO;
+    const res = await fetch(inline?.[name] ?? `/audio/${name}.mp3`);
+    if (!res.ok) throw new Error(`audio ${name}: ${res.status}`);
+    return ctx.decodeAudioData(await res.arrayBuffer());
+  }
+
+  private async play(track: Track, channel: Channel): Promise<void> {
+    const ctx = this.ctx!;
+    const files = FILES[track];
+    channel.next = Infinity;
+    // Cualquiera menos la que acaba de sonar.
+    let pick = Math.floor(Math.random() * (files.length - (channel.last < 0 || files.length === 1 ? 0 : 1)));
+    if (files.length > 1 && channel.last >= 0 && pick >= channel.last) pick++;
+    channel.last = pick;
+    try {
+      const buffer = await this.load(ctx, files[pick]);
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      if (files.length === 1) {
+        // Una sola grabación: ya viene preparada para repetirse sin salto.
+        src.loop = true;
+        src.connect(channel.gain);
+        src.start();
+        return;
+      }
       const fade = ctx.createGain();
       const start = ctx.currentTime;
       const end = start + buffer.duration;
-      src.buffer = buffer;
       fade.gain.setValueAtTime(0, start);
       fade.gain.linearRampToValueAtTime(1, start + CROSSFADE);
       fade.gain.setValueAtTime(1, end - CROSSFADE);
       fade.gain.linearRampToValueAtTime(0, end);
       src.connect(fade);
-      fade.connect(out);
+      fade.connect(channel.gain);
       src.onended = () => fade.disconnect();
       src.start(start);
-      this.nextBird = end - CROSSFADE;
+      channel.next = end - CROSSFADE;
     } catch (err) {
-      console.warn('Pájaros no disponibles, reintento en 30 s', err);
-      this.nextBird = ctx.currentTime + 30;
-    }
-  }
-
-  thunder(): void {
-    if (!this.ctx || !this.master || !this.thunderBuffer) return;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.thunderBuffer;
-    src.connect(this.master);
-    src.start(this.ctx.currentTime + 0.4 + Math.random() * 1.6);
-  }
-
-  private async load(ctx: AudioContext, file: string): Promise<AudioBuffer> {
-    // preview.html lleva las pistas incrustadas.
-    const inline = (window as unknown as { VENTANA_AUDIO?: Record<string, string> }).VENTANA_AUDIO;
-    const res = await fetch(inline?.[file] ?? `/audio/${file}`);
-    if (!res.ok) throw new Error(`audio ${file}: ${res.status}`);
-    return ctx.decodeAudioData(await res.arrayBuffer());
-  }
-
-  private async start(): Promise<void> {
-    this.starting = true;
-    let ctx: AudioContext | null = null;
-    try {
-      ctx = new AudioContext();
-      const loops = ['rain', 'wind'] as const;
-      const buffers = await Promise.all(loops.map((n) => this.load(ctx!, `${n}.wav`)));
-      this.thunderBuffer = await this.load(ctx, 'thunder.wav');
-      const master = ctx.createGain();
-      master.gain.value = 0;
-      master.connect(ctx.destination);
-      const birds = ctx.createGain();
-      birds.gain.value = 0;
-      birds.connect(master);
-      this.gains.set('day', birds);
-      loops.forEach((name, i) => {
-        const gain = ctx!.createGain();
-        gain.gain.value = 0;
-        gain.connect(master);
-        const src = ctx!.createBufferSource();
-        src.buffer = buffers[i];
-        src.loop = true;
-        src.connect(gain);
-        src.start();
-        this.gains.set(name, gain);
-      });
-      this.ctx = ctx;
-      this.master = master;
-      this.starting = false;
-    } catch (err) {
-      console.warn('Audio no disponible, reintento en 30 s', err);
-      void ctx?.close();
-      setTimeout(() => (this.starting = false), 30_000);
+      console.warn(`Sonido ${track} no disponible, reintento en 30 s`, err);
+      channel.next = ctx.currentTime + 30;
     }
   }
 }

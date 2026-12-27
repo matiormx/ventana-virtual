@@ -17,7 +17,7 @@ WindowCoordinatorDO (uno por ventana) ──► Open-Meteo
 - `shared/`: tipos y cálculo solar usados por el Worker y por la escena.
 - El Durable Object guarda el último estado y clima. Si Open-Meteo falla usa el último dato (hasta 3 h) y después "despejado". Con TVs conectadas notifica cada minuto; el cron cada 10 min refresca las ventanas activas.
 - La escena calcula el sol en la propia TV, así que sigue avanzando sin red. El Service Worker cachea página, código y audio tras la primera carga.
-- El audio (WAV en bucle) se sintetiza por código al compilar (`web-scene/scripts/make-audio.mjs`).
+- El audio son grabaciones reales CC0 (`web-scene/assets/sounds/`, créditos en `CREDITS.md`).
 - El paisaje es costero y se dibuja en tres pasadas: laderas, mar y cielo (`web-scene/src/shaders/`), vegetación instanciada (`vegetation.ts`) y meteorología por delante. El relieve está en `terrain.ts`, los colores por hora en `palette.ts` y el clima y la hora en `controller.ts`.
 - Calidad Baja/Media/Alta: resolución de render, muestras del terreno, sombras, octavas de nubes, capas de partículas, número de plantas (450 / 1000 / 2000) y gotas en el cristal.
 - Biomas: `dunes` (bahía, por defecto; conserva el identificador antiguo) y `coast` (acantilados). Si vienes de la primera versión, `npm run db:remote` aplica la migración `0002`.
@@ -152,7 +152,7 @@ shared/types.ts
 web-scene/build.mjs
 web-scene/package-lock.json
 web-scene/package.json
-web-scene/scripts/make-audio.mjs
+web-scene/assets/sounds/
 web-scene/src/audio.ts
 web-scene/src/biomes.ts
 web-scene/src/config.ts

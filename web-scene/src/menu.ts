@@ -12,6 +12,10 @@ export interface Prefs {
   rain?: number;
   wind?: number;
   birds?: number;
+  waves?: number;
+  leaves?: number;
+  thunder?: number;
+  roof?: 'wood' | 'metal';
   frame?: FrameStyle;
   quality?: Quality;
 }
@@ -23,7 +27,7 @@ type Option = [value: string | number | undefined, label: string];
 const levels = (first: string): Option[] => [[undefined, first], ...[0, 25, 50, 75].map((v): Option => [v, v ? `${v} %` : 'Apagado'])];
 
 const ROWS: Array<{ key: keyof Prefs; label: string; options: Option[] }> = [
-  { key: 'biome', label: 'Paisaje', options: [[undefined, 'Automático'], ['dunes', 'Bahía'], ['coast', 'Acantilados']] },
+  { key: 'biome', label: 'Paisaje', options: [[undefined, 'Automático'], ['dunes', 'Bahía'], ['coast', 'Acantilados'], ['porch', 'Porche y bosque']] },
   { key: 'place', label: 'Ubicación', options: [[undefined, 'Automática'], ...PLACES.map((p): Option => [p.id, p.name])] },
   { key: 'weather', label: 'Tiempo', options: [[undefined, 'Real'], ['clear', 'Despejado'], ['cloudy', 'Nublado'],
     ['fog', 'Niebla'], ['rain', 'Lluvia'], ['storm', 'Tormenta'], ['snow', 'Nieve']] },
@@ -35,6 +39,10 @@ const ROWS: Array<{ key: keyof Prefs; label: string; options: Option[] }> = [
   { key: 'rain', label: 'Sonido de lluvia', options: levels('100 %') },
   { key: 'wind', label: 'Sonido de viento', options: levels('100 %') },
   { key: 'birds', label: 'Pájaros', options: levels('100 %') },
+  { key: 'waves', label: 'Olas', options: levels('100 %') },
+  { key: 'leaves', label: 'Hojas', options: levels('100 %') },
+  { key: 'thunder', label: 'Truenos', options: levels('100 %') },
+  { key: 'roof', label: 'Tejado del porche', options: [[undefined, 'Madera'], ['metal', 'Chapa']] },
   { key: 'frame', label: 'Marco', options: [[undefined, 'Automático'], ['wood', 'Madera'], ['metal', 'Metal'], ['none', 'Sin marco']] },
   { key: 'quality', label: 'Calidad', options: [[undefined, 'Automática'], ['low', 'Baja'], ['medium', 'Media'], ['high', 'Alta']] },
 ];
