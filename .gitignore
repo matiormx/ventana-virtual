@@ -8,3 +8,4 @@ build/
 local.properties
 *.keystore
 *.jks
+web-scene/preview.html

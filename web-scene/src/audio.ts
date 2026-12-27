@@ -34,7 +34,9 @@ export class Ambience {
   }
 
   private async load(ctx: AudioContext, name: string): Promise<AudioBuffer> {
-    const res = await fetch(`/audio/${name}.wav`);
+    // preview.html lleva las pistas incrustadas.
+    const inline = (window as unknown as { VENTANA_AUDIO?: Record<string, string> }).VENTANA_AUDIO;
+    const res = await fetch(inline?.[name] ?? `/audio/${name}.wav`);
     if (!res.ok) throw new Error(`audio ${name}: ${res.status}`);
     return ctx.decodeAudioData(await res.arrayBuffer());
   }

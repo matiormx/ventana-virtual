@@ -7,6 +7,8 @@ import { Controller, Lightning } from './controller';
 import { COMPOSITIONS, generateTerrain, LAYERS, noiseTexture, SUMMITS } from './terrain';
 import { createVegetation } from './vegetation';
 import { connect } from './net';
+import { createPost } from './post';
+import { createTestBar } from './testbar';
 import { createMenu, loadPrefs, type Prefs } from './menu';
 import { PLACES, watchWeather } from './places';
 import { COLOR_NAMES, createPalette, samplePalette, type ColorName } from './palette';
@@ -39,6 +41,7 @@ const uniforms = {
   uTint: { value: new THREE.Vector3(1, 1, 1) },
   uShore: { value: new Array<number>(LAYERS).fill(-1) },
   uDry: num(),
+  uCam: { value: new THREE.Vector3() },
 };
 
 const defines = {
@@ -63,7 +66,7 @@ const land = fullscreen(landShader, 0, false);
 const overlay = fullscreen(overlayShader, 2, true);
 const scene = new THREE.Scene();
 scene.add(land, overlay);
-const camera = new THREE.Camera();
+const post = createPost(renderer, profile.bloom);
 let vegetation: ReturnType<typeof createVegetation> | null = null;
 
 const controller = new Controller();
@@ -101,13 +104,22 @@ function setBiome(): void {
 }
 
 const query = new URLSearchParams(location.search);
+/** En preview.html no hay servidor: el visor arranca con la barra abierta. */
+const preview = (window as unknown as { VENTANA_PREVIEW?: boolean }).VENTANA_PREVIEW === true;
 const urlWeather = query.get('weather');
 const urlHour = query.has('hour') ? Number(query.get('hour')) : null;
 let stopWeather = () => {};
+let bar: ReturnType<typeof createTestBar> | undefined;
+
+function applyTime(): void {
+  controller.setPreview(bar?.state.weather ?? prefs.weather ?? urlWeather, bar?.state.hour ?? prefs.hour ?? urlHour);
+  // Con el reloj acelerado el sol no puede ir rezagado.
+  controller.sunSmoothing = bar && bar.state.speed > 1 ? 0.15 : 3;
+}
 
 function applyPrefs(changed?: keyof Prefs): void {
   if (changed === 'quality') return location.reload();
-  controller.setPreview(prefs.weather ?? urlWeather, prefs.hour ?? urlHour);
+  applyTime();
   document.body.dataset.frame = prefs.frame ?? config.frame;
   setBiome();
   if (changed === 'place' || changed === undefined) {
@@ -123,7 +135,7 @@ function applyPrefs(changed?: keyof Prefs): void {
 };
 
 let first = true;
-connect((state, live) => {
+if (!preview) connect((state, live) => {
   controller.state = state;
   if (live) controller.clockOffset = state.timestamp - Date.now();
   setBiome();
@@ -131,6 +143,8 @@ connect((state, live) => {
   first = false;
 });
 applyPrefs();
+bar = createTestBar(applyTime, preview ? { open: true, hour: 16.9, speed: 60 } : { open: query.get('panel') === '1' });
+applyTime();
 controller.update(1e6);
 const menu = createMenu(prefs, applyPrefs);
 (window as unknown as { ventana: { key?: typeof menu.key } }).ventana.key = menu.key;
@@ -139,6 +153,8 @@ const menu = createMenu(prefs, applyPrefs);
 const dayOfYear = (Date.now() - Date.UTC(new Date().getUTCFullYear(), 0, 1)) / 86400000;
 uniforms.uDry.value = 0.5 + 0.5 * Math.cos(((dayOfYear - 235) / 365) * Math.PI * 2);
 
+const frameElement = document.getElementById('frame')!;
+let frameDim = 1;
 const palette = createPalette();
 let elapsed = 0, drift = 0.13;
 
@@ -154,7 +170,10 @@ function frame(dt: number): void {
   elapsed = (elapsed + dt) % 3600;
   controller.update(dt);
   const { climate, elevation, cover } = controller;
-  drift = (drift + dt * (0.0007 + climate.wind * 0.006)) % 100;
+  drift = (drift + dt * (0.0012 + climate.wind * 0.008)) % 100;
+  // Cámara: avance y paneo lentísimos; los periodos dividen la vuelta de una hora de uTime.
+  const turn = (seconds: number) => (elapsed * Math.PI * 2) / seconds;
+  uniforms.uCam.value.set(Math.sin(turn(90)) * 0.007, Math.sin(turn(72)) * 0.0022, 0.016 + (0.5 - 0.5 * Math.cos(turn(144))) * 0.028);
   samplePalette(elevation, palette);
 
   // Con cielo cubierto los colores pierden saturación sin perder la hora del día.
@@ -200,11 +219,20 @@ function frame(dt: number): void {
 
   overlay.visible = climate.rain > 0.01 || climate.snow > 0.01 || climate.wind > 0.22;
 
-  renderer.render(scene, camera);
+  // Exposición: el ojo se abre de noche y se cierra un poco con el sol alto.
+  const exposure = 1.16 - 0.14 * day + 0.08 * cover * day - climate.storm * 0.24 - uniforms.uFlash.value * 0.15;
+  // De noche la imagen (y el marco) se atenúan para poder dormir.
+  const dim = 1 - uniforms.uNight.value * (1 - (prefs.nightLight ?? 30) / 100);
+  if (Math.abs(dim - frameDim) > 0.01) {
+    frameDim = dim;
+    frameElement.style.filter = `brightness(${dim.toFixed(2)})`;
+  }
+  post.render(scene, exposure, 0.26 * (1 - climate.fog * 0.5), dim);
 }
 
 function resize(): void {
   renderer.setSize(innerWidth, innerHeight, false);
+  post.setSize(Math.round(innerWidth * pixelRatio), Math.round(innerHeight * pixelRatio));
   uniforms.uAspect.value = innerWidth / Math.max(innerHeight, 1);
   uniforms.uPixel.value = 1 / Math.max(innerHeight * pixelRatio, 1);
 }
@@ -225,6 +253,7 @@ function tick(now: number): void {
   const dt = (now - last) / 1000;
   if (dt < 1 / profile.fps - 0.004) return;
   last = now;
+  bar?.tick(Math.min(dt, 0.1));
   frame(Math.min(dt, 0.1));
   if (debug && (frames++, now - fpsTime > 1000)) {
     debug.textContent = `${Math.round((frames * 1000) / (now - fpsTime))} fps · ${quality}`

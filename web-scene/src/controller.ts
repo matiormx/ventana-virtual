@@ -36,6 +36,7 @@ export class Controller {
   snowpack = 0;
   elevation = 20;
   azimuth = 180;
+  sunSmoothing = 3;
   private previewWeather: WeatherType | null = null;
   private previewHour: number | null = null;
   /** Ubicación elegida en esta pantalla; null = la del servidor. */
@@ -94,8 +95,8 @@ export class Controller {
     this.wet += ((c.rain > 0.05 ? 1 : 0) - this.wet) * ease(c.rain > 0.05 ? 12 : 180);
     this.snowpack += ((c.snow > 0.05 ? 1 : 0) - this.snowpack) * ease(c.snow > 0.05 ? 40 : 240);
     const sun = this.sunTarget();
-    this.elevation += (sun.elevation - this.elevation) * ease(3);
-    this.azimuth = (this.azimuth + ((((sun.azimuth - this.azimuth + 540) % 360) - 180) * ease(3)) + 360) % 360;
+    this.elevation += (sun.elevation - this.elevation) * ease(this.sunSmoothing);
+    this.azimuth = (this.azimuth + ((((sun.azimuth - this.azimuth + 540) % 360) - 180) * ease(this.sunSmoothing)) + 360) % 360;
   }
 }
 

@@ -1,5 +1,6 @@
 /** Vegetación costera: una sola llamada de dibujo instanciada sobre las laderas. */
 import * as THREE from 'three';
+import { cameraGlsl } from './shaders/camera';
 import { commonGlsl } from './shaders/common';
 import { type Composition, LAYERS, ridgeHeight } from './terrain';
 
@@ -66,7 +67,7 @@ function place(composition: Composition, budget: number): Plant[] {
   return plants.sort((a, b) => a.layer - b.layer || b.y - a.y);
 }
 
-const vertex = /* glsl */ `
+const vertex = cameraGlsl + /* glsl */ `
 attribute vec4 aBase;   // x, y, ancho, alto
 attribute vec3 aInfo;   // capa, tipo, semilla
 uniform float uAspect;
@@ -76,7 +77,7 @@ void main() {
   vLocal = vec2(position.x, position.y);
   vScreen = aBase.xy + vec2(position.x * aBase.z / uAspect, position.y * aBase.w);
   vInfo = vec4(aInfo, aBase.w);
-  gl_Position = vec4(vScreen * 2.0 - 1.0, 0.0, 1.0);
+  gl_Position = vec4(toScreen(vScreen, aInfo.x / ${(LAYERS - 1).toFixed(1)}) * 2.0 - 1.0, 0.0, 1.0);
 }
 `;
 
@@ -143,7 +144,8 @@ void main() {
   float hidden = 0.0;
   for (int j = 0; j < LAYERS; j++) {
     if (j <= layer) continue;
-    hidden = max(hidden, layerAlpha(j, ridgeAt(j, vScreen.x), vScreen));
+    vec2 q = toLayer(toScreen(vScreen, vInfo.x / float(LAYERS - 1)), float(j) / float(LAYERS - 1));
+    hidden = max(hidden, layerAlpha(j, ridgeAt(j, q.x), q));
   }
   float total = max(a, ground) * (1.0 - hidden);
   if (total < 0.01) discard;

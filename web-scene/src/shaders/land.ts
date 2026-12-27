@@ -114,14 +114,16 @@ vec3 landscape(vec2 uv) {
   vec3 col = vec3(0.0);
   float covered = 0.0;
   for (int i = LAYERS - 1; i >= 0; i--) {
-    float ridge = ridgeAt(i, uv.x);
-    float a = layerAlpha(i, ridge, uv);
+    vec2 p = toLayer(uv, float(i) / float(LAYERS - 1));
+    float ridge = ridgeAt(i, p.x);
+    float a = layerAlpha(i, ridge, p);
     if (a <= 0.0) continue;
-    col += (1.0 - covered) * a * ground(i, uv, ridge);
+    col += (1.0 - covered) * a * ground(i, p, ridge);
     covered += (1.0 - covered) * a;
     if (covered > 0.995) return col / covered;
   }
-  vec3 back = uv.y < uSeaLevel ? sea(uv) : sky(uv);
+  vec2 far = toLayer(uv, 0.0);
+  vec3 back = far.y < uSeaLevel ? sea(far) : sky(far);
   back = mix(back, uHaze, uFog * (1.0 - smoothstep(HORIZON, HORIZON + 0.42, uv.y)) * 0.93);
   return mix(back, col / max(covered, 0.0001), covered);
 }

@@ -5,6 +5,13 @@ float glint(vec2 uv, float x, float depth, float waves) {
   return column * (smoothstep(0.54, 0.8, waves) * 0.85 + 0.12);
 }
 
+/** Altura de la orilla de una capa de tierra, expresada en el espacio del mar. */
+float beachAt(int layer, vec2 uv) {
+  float near = float(layer) / float(LAYERS - 1);
+  vec2 l = toLayer(toScreen(uv, 0.0), near);
+  return toLayer(toScreen(vec2(l.x, ridgeAt(layer, l.x)), near), 0.0).y;
+}
+
 vec3 sea(vec2 uv) {
   float depth = clamp((uSeaLevel - uv.y) / uSeaLevel, 0.0, 1.0);
   float persp = 1.0 / (depth + 0.055);
@@ -36,7 +43,7 @@ vec3 sea(vec2 uv) {
   }
 
   // orilla: agua somera turquesa y espuma que va y viene
-  float beach = max(ridgeAt(2, uv.x), ridgeAt(3, uv.x));
+  float beach = max(beachAt(2, uv), beachAt(3, uv));
   // la orilla solo existe junto a tierra que queda por debajo del horizonte
   float gap = max(uv.y - beach, 0.0);
   col = mix(col, vec3(0.34, 0.62, 0.6) * uLightLit, exp(-gap / 0.02) * 0.4);

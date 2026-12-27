@@ -33,6 +33,15 @@ npm run db:local && npm run assets:local && npm run dev
 # http://localhost:8787/?debug=1   (también ?weather=rain&hour=19&biome=coast&quality=low&frame=metal)
 ```
 
+## Probar la escena en el navegador
+
+```bash
+cd web-scene && npm ci && npm run build
+```
+
+Abre `web-scene/preview.html` con doble clic. La barra de pruebas (hora, clima, velocidad y marco) se oculta con **H**.
+En el despliegue se muestra con **H** o añadiendo `?panel=1`.
+
 ## Desplegar en Cloudflare
 
 Cada push a `main` despliega con Workers Builds (raíz `/`, build `npm run build`, deploy `npm run deploy`).

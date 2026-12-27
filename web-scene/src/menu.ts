@@ -8,6 +8,7 @@ export interface Prefs {
   weather?: string;
   hour?: number;
   volume?: number;
+  nightLight?: number;
   rain?: number;
   wind?: number;
   birds?: number;
@@ -28,6 +29,8 @@ const ROWS: Array<{ key: keyof Prefs; label: string; options: Option[] }> = [
     ['fog', 'Niebla'], ['rain', 'Lluvia'], ['storm', 'Tormenta'], ['snow', 'Nieve']] },
   { key: 'hour', label: 'Hora', options: [[undefined, 'Real'],
     ...Array.from({ length: 24 }, (_, h): Option => [h, `${String(h).padStart(2, '0')}:00`])] },
+  { key: 'nightLight', label: 'Brillo de noche', options: [[undefined, '30 %'],
+    ...[5, 10, 20, 45, 60, 80, 100].map((v): Option => [v, `${v} %`])] },
   { key: 'volume', label: 'Volumen', options: [[undefined, 'Automático'], ...Array.from({ length: 11 }, (_, i): Option => [i * 10, `${i * 10} %`])] },
   { key: 'rain', label: 'Sonido de lluvia', options: levels('100 %') },
   { key: 'wind', label: 'Sonido de viento', options: levels('100 %') },
@@ -138,6 +141,7 @@ export function createMenu(prefs: Prefs, onChange: (changed?: keyof Prefs) => vo
   });
   addEventListener('click', (e) => {
     const target = e.target as HTMLElement;
+    if (target.closest('#bar')) return;
     const item = target.closest<HTMLElement>('.row');
     if (item) {
       selected = Number(item.dataset.i);

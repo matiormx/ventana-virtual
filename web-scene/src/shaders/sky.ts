@@ -46,7 +46,10 @@ vec3 sky(vec2 uv) {
 
   // nubes: estratos alargados de borde difuso
   vec2 c = vec2(uv.x * uAspect * 0.19 + uDrift, uv.y * 0.95);
-  c.x += (noise(c * 1.7 + 0.31) - 0.5) * 0.12;
+  // la forma evoluciona: dos campos de deformación que se mueven en sentidos opuestos (14 vueltas/hora)
+  float evolve = uTime * (14.0 / 3600.0);
+  c.x += (noise(c * 1.7 + vec2(0.31, evolve)) - 0.5) * 0.2;
+  c.y += (noise(c * 2.3 - vec2(evolve, 0.17)) - 0.5) * 0.06;
   float n = 0.0, total = 0.0, amp = 0.6;
   for (int i = 0; i < CLOUD_OCTAVES; i++) {
     float f = 1.0 + float(i) * 1.15;
@@ -60,11 +63,22 @@ vec3 sky(vec2 uv) {
   float below = noise((c + vec2(0.0, -0.045)) * 1.0);
   float light = clamp((below - noise(c)) * 2.2 + 0.55, 0.0, 1.0);
   vec3 cloudColor = mix(uCloudShade, uCloudLit, light);
+  // cirros altos, más rápidos que los estratos
+  vec2 ci = vec2(uv.x * uAspect * 0.11 + uDrift * 2.0, uv.y * 2.6 + uv.x * 0.35);
+  float wisps = smoothstep(0.52, 0.86, noise(ci + noise(ci * 2.0 + evolve) * 0.22)) * noise(ci * vec2(2.0, 5.0));
+  col = mix(col, uCloudLit, wisps * 0.55 * smoothstep(HORIZON + 0.12, HORIZON + 0.4, uv.y) * (0.35 + uCloud) * (1.0 - uCover));
   col = mix(col, cloudColor, density * (0.55 + 0.4 * uCloud));
   // cielo cubierto: velo continuo, nunca bloques
   vec3 veil = mix(uCloudShade, uCloudLit, 0.25 + 0.5 * n) * (1.0 - uStorm * 0.45);
   col = mix(col, veil, uCover * (0.82 - 0.35 * density * (1.0 - uStorm)));
   col += vec3(0.42, 0.46, 0.62) * uFlash * exp(-abs(uv.x - uFlashX) * 3.0) * (0.35 + n);
+  // relámpago lejano: trazo quebrado desde la base de la nube hasta el horizonte
+  if (uFlash > 0.02 && uv.y < HORIZON + 0.3) {
+    float zig = (noise(vec2(uv.y * 2.2, uFlashX)) - 0.5) * 0.09 + (noise(vec2(uv.y * 11.0, uFlashX * 3.0)) - 0.5) * 0.022;
+    float d = abs(uv.x - uFlashX - zig) * uAspect;
+    float fade = smoothstep(HORIZON + 0.3, HORIZON + 0.18, uv.y);
+    col += vec3(0.8, 0.85, 1.0) * (smoothstep(uPixel * 2.0, 0.0, d) + exp(-d * 90.0) * 0.25) * uFlash * 2.0 * fade;
+  }
   return col;
 }
 `;

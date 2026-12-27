@@ -1,6 +1,9 @@
+import { cameraGlsl } from './camera';
+
 /** Uniformes y funciones que comparten paisaje, agua, vegetación y meteorología. */
 export const commonGlsl = /* glsl */ `
 precision highp float;
+` + cameraGlsl + /* glsl */ `
 
 uniform sampler2D uRidges, uNoise;
 uniform float uShore[LAYERS];

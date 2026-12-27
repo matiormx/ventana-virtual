@@ -33,6 +33,15 @@
   #menu .row b{font-weight:600;white-space:nowrap}
   #menu .row button{all:unset;padding:0 .5em;cursor:pointer}
   #menu p{margin:10px 10px 2px;opacity:.65;font-size:.75em}
+  #bar{position:fixed;left:50%;bottom:4vmin;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;
+    align-items:center;gap:8px 14px;width:max-content;max-width:94vw;box-sizing:border-box;padding:10px 14px;
+    border-radius:14px;background:rgba(14,18,28,.62);color:#fff;font:13px system-ui,sans-serif;cursor:default}
+  #bar[hidden]{display:none}
+  #bar label{display:flex;align-items:center;gap:6px}
+  #bar input[type=range]{width:min(34vw,260px)}
+  #bar output{min-width:3.2em}
+  #bar select,#bar button{font:inherit;color:#fff;background:#232a3b;border:0;border-radius:8px;padding:5px 8px}
+  #bar span{opacity:.5}
   #debug{position:fixed;left:4vmin;top:4vmin;font:13px monospace;color:#fff;text-shadow:0 0 3px #000;white-space:pre}
 </style>
 </head>

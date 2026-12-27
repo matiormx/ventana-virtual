@@ -23,4 +23,11 @@ const sw = readFileSync('src/sw.js', 'utf8')
   .replace('__VERSION__', hash.digest('hex').slice(0, 12))
   .replace('__FILES__', JSON.stringify(files));
 writeFileSync('dist/sw.js', sw);
-console.log('Escena compilada:', js);
+// Visor autocontenido: se abre con doble clic, sin servidor (script y sonidos incrustados).
+const audio = Object.fromEntries(readdirSync('dist/audio').map((f) =>
+  [f.replace('.wav', ''), `data:audio/wav;base64,${readFileSync(`dist/audio/${f}`).toString('base64')}`]));
+const code = readFileSync(`dist/${js}`, 'utf8').replaceAll('</script', '<\\/script');
+const inline = `<script>window.VENTANA_PREVIEW=true;window.VENTANA_AUDIO=${JSON.stringify(audio)}</script>\n<script>${code}</script>`;
+writeFileSync('preview.html', readFileSync('src/index.html', 'utf8')
+  .replace('<script src="/__APP_JS__"></script>', () => inline));
+console.log('Escena compilada:', js, '· visor: web-scene/preview.html');
