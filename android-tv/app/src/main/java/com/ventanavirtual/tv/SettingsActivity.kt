@@ -23,7 +23,7 @@ class SettingsActivity : Activity() {
     private lateinit var prefs: Prefs
     private var token = ""
 
-    private val biomes = listOf("" to "Del servidor", "dunes" to "Dunas", "coast" to "Costa y acantilado")
+    private val biomes = listOf("" to "Del servidor", "porch" to "Porche y costa", "dunes" to "Dunas", "coast" to "Costa y acantilado")
     private val frames = listOf("wood" to "Madera oscura", "metal" to "Metal mate", "none" to "Sin marco")
     private val qualities = listOf("low" to "Baja", "medium" to "Media", "high" to "Alta")
     private val volumes = listOf(-1 to "Del servidor", 0 to "Silencio") + (1..10).map { it * 10 to "${it * 10} %" }

@@ -14,7 +14,7 @@ export interface Weather {
 }
 
 export interface BiomeParams {
-  composition: 'dunes' | 'coast';
+  composition: 'dunes' | 'coast' | 'porch';
   /** Tinte de la arena (multiplica la paleta horaria). */
   tint: string;
 }

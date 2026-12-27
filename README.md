@@ -104,6 +104,7 @@ Incluido completo, con `gradle-wrapper.jar`. Para regenerarlo: `cd android-tv &&
 
 ## En la TV
 
+- En el menú, la imagen queda fija y nada cambia hasta **Aplicar** (u OK); **Atrás** cancela.
 - **OK** abre el menú sobre la escena: paisaje, ubicación, tiempo, hora, sonidos, marco y calidad. Flechas para moverte, **Atrás** para cerrar. En un navegador, haz clic.
 - **Mantén OK** (o pulsa Menú) para los ajustes de la app (servidor y ventana). **Atrás dos veces** para salir.
 - Descarga del APK: https://tv.ngradio.es/apk

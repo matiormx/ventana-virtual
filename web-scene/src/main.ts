@@ -85,7 +85,10 @@ function removeVegetation(): void {
   vegetation = null;
 }
 function setBiome(): void {
-  const wantPorch = (prefs.biome ?? config.biome) === 'porch';
+  // El porche es el paisaje por defecto; los demás, si se eligen aquí o en el servidor.
+  const state = controller.state?.scene;
+  const wanted = prefs.biome ?? config.biome ?? state?.params?.composition ?? state?.biomeId;
+  const wantPorch = wanted === 'porch' || !wanted || !(wanted in COMPOSITIONS);
   if (porch && !wantPorch) {
     scene.remove(porch.group);
     porch.dispose();
@@ -105,15 +108,15 @@ function setBiome(): void {
   const remote = controller.state?.scene;
   const candidate: BiomeParams | null | undefined = local ?? remote?.params ?? BIOMES[remote?.biomeId ?? 'dunes'];
   // Datos antiguos o desconocidos en D1 o en la caché: se vuelve a las dunas.
-  const params = candidate && COMPOSITIONS[candidate.composition] ? candidate : BIOMES.dunes;
+  const params = candidate && COMPOSITIONS[candidate.composition as keyof typeof COMPOSITIONS] ? candidate : BIOMES.dunes;
   const key = JSON.stringify(params);
   if (key === biomeKey) return;
   biomeKey = key;
-  const terrain = generateTerrain(COMPOSITIONS[params.composition], profile.ridgeSamples);
+  const terrain = generateTerrain(COMPOSITIONS[params.composition as keyof typeof COMPOSITIONS], profile.ridgeSamples);
   uniforms.uRidges.value?.dispose();
   uniforms.uShore.value = terrain.shore;
   removeVegetation();
-  vegetation = createVegetation(COMPOSITIONS[params.composition], uniforms, defines, profile.plants);
+  vegetation = createVegetation(COMPOSITIONS[params.composition as keyof typeof COMPOSITIONS], uniforms, defines, profile.plants);
   vegetation.renderOrder = 1;
   scene.add(vegetation);
   uniforms.uRidges.value = terrain.ridges;
@@ -277,6 +280,8 @@ if (config.debug) {
 let last = performance.now(), frames = 0, fpsTime = last;
 function tick(now: number): void {
   requestAnimationFrame(tick);
+  // Con el menú abierto la imagen queda fija: el mando responde al instante.
+  if (menu.isOpen()) return;
   const dt = (now - last) / 1000;
   if (dt < 1 / profile.fps - 0.004) return;
   last = now;

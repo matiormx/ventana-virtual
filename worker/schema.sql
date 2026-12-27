@@ -36,7 +36,8 @@ CREATE INDEX IF NOT EXISTS idx_audit_window ON audit_events(window_id, created_a
 
 INSERT OR IGNORE INTO biomes (id, name, params) VALUES
  ('dunes','Dunas','{"composition":"dunes","tint":"#ffffff"}'),
- ('coast','Costa y acantilado','{"composition":"coast","tint":"#eef0ea"}');
+ ('coast','Costa y acantilado','{"composition":"coast","tint":"#eef0ea"}'),
+ ('porch','Porche y costa','{"composition":"porch","tint":"#ffffff"}');
 
 INSERT OR IGNORE INTO windows (id, name, latitude, longitude, timezone, bearing, biome_id, volume)
-VALUES ('sotano', 'Ventana del sótano', 40.4168, -3.7038, 'Europe/Madrid', 180, 'dunes', 0.4);
+VALUES ('sotano', 'Ventana del sótano', 40.4168, -3.7038, 'Europe/Madrid', 180, 'porch', 0.4);

@@ -27,7 +27,7 @@ type Option = [value: string | number | undefined, label: string];
 const levels = (first: string): Option[] => [[undefined, first], ...[0, 25, 50, 75].map((v): Option => [v, v ? `${v} %` : 'Apagado'])];
 
 const ROWS: Array<{ key: keyof Prefs; label: string; options: Option[] }> = [
-  { key: 'biome', label: 'Paisaje', options: [[undefined, 'Automático'], ['dunes', 'Bahía'], ['coast', 'Acantilados'], ['porch', 'Porche y bosque']] },
+  { key: 'biome', label: 'Paisaje', options: [[undefined, 'Automático'], ['dunes', 'Bahía'], ['coast', 'Acantilados'], ['porch', 'Porche y costa']] },
   { key: 'place', label: 'Ubicación', options: [[undefined, 'Automática'], ...PLACES.map((p): Option => [p.id, p.name])] },
   { key: 'weather', label: 'Tiempo', options: [[undefined, 'Real'], ['clear', 'Despejado'], ['cloudy', 'Nublado'],
     ['fog', 'Niebla'], ['rain', 'Lluvia'], ['storm', 'Tormenta'], ['snow', 'Nieve']] },
@@ -67,11 +67,14 @@ export function createMenu(prefs: Prefs, onChange: (changed?: keyof Prefs) => vo
   box.hidden = true;
   document.body.append(box);
   const values = prefs as Record<string, unknown>;
-  const RESET = ROWS.length, CLOSE = ROWS.length + 1;
+  // Se edita un borrador: la escena no cambia (ni se redibuja) hasta pulsar Aplicar.
+  let draft: Record<string, unknown> = {};
+  const APPLY = ROWS.length, RESET = ROWS.length + 1, CLOSE = ROWS.length + 2;
   let selected = 0;
   let idle = 0;
 
   const show = (open: boolean) => {
+    if (open && box.hidden) draft = { ...values };
     box.hidden = !open;
     document.body.style.cursor = open ? 'default' : '';
     clearTimeout(idle);
@@ -81,32 +84,35 @@ export function createMenu(prefs: Prefs, onChange: (changed?: keyof Prefs) => vo
     }
   };
 
-  const save = () => {
+  const change = (i: number, step: number) => {
+    const { key, options } = ROWS[i];
+    const at = Math.max(0, options.findIndex(([v]) => v === draft[key]));
+    draft[key] = options[(at + step + options.length) % options.length][0];
+    if (draft[key] === undefined) delete draft[key];
+  };
+
+  const apply = () => {
+    const changed = ROWS.map((r) => r.key).filter((k) => values[k] !== draft[k]);
+    show(false);
+    if (!changed.length) return;
+    for (const k of changed) {
+      if (draft[k] === undefined) delete values[k];
+      else values[k] = draft[k];
+    }
     try {
       localStorage.setItem(STORAGE, JSON.stringify(prefs));
     } catch {
       // sin almacenamiento: dura hasta recargar
     }
-  };
-
-  const change = (i: number, step: number) => {
-    const { key, options } = ROWS[i];
-    const at = Math.max(0, options.findIndex(([v]) => v === values[key]));
-    values[key] = options[(at + step + options.length) % options.length][0];
-    if (values[key] === undefined) delete values[key];
-    save();
-    onChange(key);
+    // Un fotograma de margen para que el menú desaparezca antes de repintar la escena.
+    requestAnimationFrame(() => setTimeout(() => onChange(changed.includes('quality') ? 'quality' : undefined)));
   };
 
   const activate = (i: number, step = 1) => {
+    if (i === APPLY) return apply();
     if (i === CLOSE) return show(false);
-    if (i === RESET) {
-      const reload = prefs.quality !== undefined;
-      for (const { key } of ROWS) delete values[key];
-      save();
-      if (reload) return location.reload();
-      onChange();
-    } else change(i, step);
+    if (i === RESET) draft = {};
+    else change(i, step);
     show(true);
   };
 
@@ -115,9 +121,9 @@ export function createMenu(prefs: Prefs, onChange: (changed?: keyof Prefs) => vo
       `<div class="row${i === selected ? ' on' : ''}" data-i="${i}"><span>${label}</span>${value}</div>`;
     box.innerHTML = '<h1>Ventana Virtual</h1>'
       + ROWS.map((r, i) => row(i, r.label, `<b><button data-step="-1">‹</button>${
-        (r.options.find(([v]) => v === values[r.key]) ?? r.options[0])[1]}<button data-step="1">›</button></b>`)).join('')
-      + row(RESET, 'Restablecer todo', '') + row(CLOSE, 'Cerrar', '')
-      + '<p>Arriba y abajo para elegir, izquierda y derecha para cambiar, Atrás para salir.</p>';
+        (r.options.find(([v]) => v === draft[r.key]) ?? r.options[0])[1]}<button data-step="1">›</button></b>`)).join('')
+      + row(APPLY, '<strong>Aplicar</strong>', '') + row(RESET, 'Restablecer todo', '') + row(CLOSE, 'Cancelar', '')
+      + '<p>Izquierda y derecha para cambiar, OK para aplicar, Atrás para cancelar.</p>';
     box.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -129,8 +135,10 @@ export function createMenu(prefs: Prefs, onChange: (changed?: keyof Prefs) => vo
       return true;
     }
     if (k === 'back') show(false);
-    else if (k === 'ok') activate(selected);
-    else if (k === 'left' || k === 'right') {
+    else if (k === 'ok') {
+      // OK aplica desde cualquier ajuste; en Restablecer y Cancelar hace lo que dicen.
+      activate(selected < ROWS.length ? APPLY : selected);
+    } else if (k === 'left' || k === 'right') {
       if (selected < ROWS.length) activate(selected, k === 'right' ? 1 : -1);
     } else {
       selected = (selected + (k === 'down' ? 1 : -1) + CLOSE + 1) % (CLOSE + 1);
@@ -158,5 +166,5 @@ export function createMenu(prefs: Prefs, onChange: (changed?: keyof Prefs) => vo
     else if (!box.contains(target) && target.isConnected) show(false);
   });
 
-  return { key };
+  return { key, isOpen: () => !box.hidden };
 }
