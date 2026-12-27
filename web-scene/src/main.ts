@@ -8,6 +8,8 @@ import { COMPOSITIONS, generateTerrain, LAYERS, noiseTexture, SUMMITS } from './
 import { createVegetation } from './vegetation';
 import { connect } from './net';
 import { createPorch } from './porch';
+import { createGarden } from './garden';
+import type { PhotoScene } from './photo';
 import { createPost } from './post';
 import { createTestBar } from './testbar';
 import { createMenu, loadPrefs, type Prefs } from './menu';
@@ -76,7 +78,10 @@ const ambience = new Ambience();
 const lightning = new Lightning(() => ambience.thunder());
 
 let biomeKey = '';
-let porch: ReturnType<typeof createPorch> | null = null;
+/** Escenas hechas con fotografías; null cuando se dibuja un paisaje generado. */
+const PHOTOS = { porch: createPorch, garden: createGarden };
+let photo: PhotoScene | null = null;
+let photoKind: keyof typeof PHOTOS | null = null;
 function removeVegetation(): void {
   if (!vegetation) return;
   scene.remove(vegetation);
@@ -88,19 +93,23 @@ function setBiome(): void {
   // El porche es el paisaje por defecto; los demás, si se eligen aquí o en el servidor.
   const state = controller.state?.scene;
   const wanted = prefs.biome ?? config.biome ?? state?.params?.composition ?? state?.biomeId;
-  const wantPorch = wanted === 'porch' || !wanted || !(wanted in COMPOSITIONS);
-  if (porch && !wantPorch) {
-    scene.remove(porch.mesh);
-    porch.dispose();
-    porch = null;
+  const kind = wanted === 'garden' ? 'garden' : wanted === 'porch' || !wanted || !(wanted in COMPOSITIONS) ? 'porch' : null;
+  if (photo && kind !== photoKind) {
+    scene.remove(photo.mesh);
+    photo.dispose();
+    photo = null;
+    photoKind = null;
     biomeKey = '';
   }
-  land.visible = !wantPorch;
-  if (wantPorch) {
-    if (porch) return;
+  // La foto del jardín ya trae su propia ventana: sin marco, salvo que se pida uno.
+  document.body.dataset.frame = prefs.frame ?? (kind === 'garden' ? 'none' : config.frame);
+  land.visible = !kind;
+  if (kind) {
+    if (photo) return;
     removeVegetation();
-    porch = createPorch();
-    scene.add(porch.mesh);
+    photo = PHOTOS[kind]();
+    photoKind = kind;
+    scene.add(photo.mesh);
     return;
   }
   const chosen = prefs.biome ?? config.biome;
@@ -145,7 +154,6 @@ function applyPrefs(changed?: keyof Prefs): void {
   if (changed === 'quality') return location.reload();
   applyTime();
   post.setFilm(prefs.film !== 'off');
-  document.body.dataset.frame = prefs.frame ?? config.frame;
   setBiome();
   if (changed === 'place' || changed === undefined) {
     stopWeather();
@@ -240,9 +248,10 @@ function frame(dt: number): void {
   // En el porche la lluvia suena sobre el tejado y no hay mar.
   const rain = climate.rain * level('rain');
   const roof = (prefs.roof ?? 'wood') === 'metal' ? 'roofMetal' : 'roofWood';
+  const porch = photoKind === 'porch';
   ambience.update(volume(), {
     birds: day * (1 - climate.rain) * (1 - climate.snow) * 0.5 * level('birds'),
-    waves: (porch ? 0.18 : 0.35 + climate.wind * 0.5) * (1 - climate.rain * 0.4) * level('waves'),
+    waves: (photoKind === 'garden' ? 0 : porch ? 0.18 : 0.35 + climate.wind * 0.5) * (1 - climate.rain * 0.4) * level('waves'),
     rain: porch ? rain * 0.35 : rain,
     [roof]: porch ? rain : 0,
     wind: Math.max(0, climate.wind - 0.1) * (porch ? 0.6 : 1) * level('wind'),
@@ -255,25 +264,25 @@ function frame(dt: number): void {
   const exposure = 1.16 - 0.14 * day + 0.08 * cover * day - climate.storm * 0.24 - uniforms.uFlash.value * 0.15;
   // De noche la imagen (y el marco) se atenúan para poder dormir.
   const light = (prefs.nightLight ?? 30) / 100;
-  const dim = 1 - uniforms.uNight.value * (1 - (porch ? Math.min(1, light * 2) : light));
+  const dim = 1 - uniforms.uNight.value * (1 - (photo ? Math.min(1, light * 2) : light));
   if (Math.abs(dim - frameDim) > 0.01) {
     frameDim = dim;
     frameElement.style.filter = `brightness(${dim.toFixed(2)})`;
   }
-  if (porch) {
+  if (photo) {
     // El farol se enciende al oscurecer y se apaga a medianoche, salvo que se elija otra cosa.
     const hour = controller.hour;
     const dark = elevation < 1 || climate.storm > 0.5;
     const want = prefs.lantern === 'on' ? 1 : prefs.lantern === 'off' ? 0 : dark && hour >= 12 ? 1 : 0;
     lamp += (want - lamp) * (first ? 1 : 1 - Math.exp(-dt / 2));
-    porch.update({
+    photo.update({
       aspect: uniforms.uAspect.value, time: elapsed, elevation, cover, cloud: climate.cloud, rain: climate.rain,
       snow: climate.snow, snowpack: controller.snowpack, fog: climate.fog, wind: climate.wind, wet: controller.wet,
       flash: uniforms.uFlash.value, lamp,
     });
     overlay.visible = false;
   }
-  post.render(scene, porch ? 1 : exposure, porch ? 0.22 * lamp * (1 - day) : 0.26 * (1 - climate.fog * 0.5), dim, porch !== null);
+  post.render(scene, photo ? 1 : exposure, photo ? (porch ? 0.22 * lamp * (1 - day) : 0) : 0.26 * (1 - climate.fog * 0.5), dim, photo !== null);
 }
 
 /** La escena se dibuja siempre en 16:9 y llena el marco ampliándose: lo que no cabe se recorta, nunca se deforma. */

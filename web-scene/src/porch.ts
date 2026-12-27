@@ -4,29 +4,10 @@
  * El shader las funde según la hora y el tiempo y añade el movimiento encima.
  * El contenido de cada imagen y canal se describe en assets/porch/README.md.
  */
-import * as THREE from 'three';
-import { screenVertex } from './shaders/land';
+import { createPhoto, photoGlsl, type PhotoScene } from './photo';
 
-export const PORCH_FILES = ['day-clear.jpg', 'day-cloudy.jpg', 'night-lamp.jpg', 'night-clear.jpg', 'night-cloudy.jpg',
-  'mask-a.png', 'mask-b.png'];
-
-const fragment = /* glsl */ `
-precision highp float;
-varying vec2 vUv;
+const fragment = photoGlsl + /* glsl */ `
 uniform sampler2D uDayClear, uDayCloudy, uNightLamp, uNightClear, uNightCloudy, uMaskA, uMaskB;
-uniform float uAspect, uTime, uElevation, uCover, uCloud, uRain, uSnow, uSnowpack, uFog, uWind, uWet, uFlash, uLamp;
-
-float hash(vec2 p) {
-  vec3 q = fract(vec3(p.xyx) * 0.1031);
-  q += dot(q, q.yzx + 33.33);
-  return fract((q.x + q.y) * q.z);
-}
-float noise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0)), f.x), f.y);
-}
-float fbm(vec2 p) { return noise(p) * 0.55 + noise(p * 2.1 + 7.3) * 0.3 + noise(p * 4.3 + 19.1) * 0.15; }
 
 float day, cloudy;
 vec3 lampDelta(vec2 uv) { return max(texture2D(uNightLamp, uv).rgb - texture2D(uNightClear, uv).rgb, 0.0); }
@@ -37,29 +18,8 @@ vec3 photo(vec2 uv) {
   return mix(n, d, day);
 }
 
-/** Trazos de lluvia inclinados por el viento. */
-float streaks(vec2 p, float scale, float speed, float slant) {
-  p.x += p.y * slant;
-  vec2 g = vec2(p.x * scale, p.y * scale * 0.11 + uTime * speed);
-  g.y += hash(vec2(floor(g.x), 3.0)) * 17.0;
-  vec2 i = floor(g), f = fract(g);
-  float on = step(1.0 - 0.55 * uRain, hash(i));
-  return on * smoothstep(0.09, 0.0, abs(f.x - 0.2 - 0.6 * hash(i + 4.0))) * smoothstep(0.0, 0.3, f.y) * smoothstep(1.0, 0.5, f.y);
-}
-float flakes(vec2 p, float scale, float speed) {
-  p.x += sin(p.y * 7.0 + uTime * 0.6 + scale) * 0.012 + uTime * uWind * 0.02;
-  p.y += uTime * speed;
-  vec2 g = p * scale, i = floor(g), f = fract(g) - 0.5;
-  vec2 o = vec2(hash(i), hash(i + 9.0)) * 0.6 - 0.3;
-  return step(1.0 - 0.6 * uSnow, hash(i + 2.0)) * smoothstep(0.12, 0.02, length(f - o));
-}
-
 void main() {
-  // encaje tipo "cover" con un 1 % de margen
-  vec2 uv = vUv - 0.5;
-  float a = uAspect / (16.0 / 9.0);
-  if (a > 1.0) uv.y /= a; else uv.x *= a;
-  uv = uv * 0.99 + 0.5;
+  vec2 uv = coverUv();
   vec2 p = vec2(uv.x * 16.0 / 9.0, uv.y);
 
   day = smoothstep(-7.0, 6.0, uElevation);
@@ -171,42 +131,9 @@ void main() {
 }
 `;
 
-export interface PorchState {
-  aspect: number; time: number; elevation: number; cover: number; cloud: number; rain: number; snow: number;
-  snowpack: number; fog: number; wind: number; wet: number; flash: number; lamp: number;
-}
-
-const UNIFORM_NAMES = ['uDayClear', 'uDayCloudy', 'uNightLamp', 'uNightClear', 'uNightCloudy', 'uMaskA', 'uMaskB'];
-
-export function createPorch(): { mesh: THREE.Mesh; update(s: PorchState): void; dispose(): void } {
-  const inline = (window as unknown as { VENTANA_IMAGES?: Record<string, string> }).VENTANA_IMAGES;
-  const loader = new THREE.TextureLoader();
-  let pending = PORCH_FILES.length;
-  const geometry = new THREE.PlaneGeometry(2, 2);
-  const material = new THREE.ShaderMaterial({ vertexShader: screenVertex, fragmentShader: fragment, depthTest: false, depthWrite: false });
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.frustumCulled = false;
-  // no se muestra hasta tener todas las imágenes
-  mesh.visible = false;
-  const textures = PORCH_FILES.map((file, i) => {
-    const texture = loader.load(inline?.[file] ?? `/porch/${file}`, () => { if (!--pending) mesh.visible = true; });
-    texture.generateMipmaps = false;
-    texture.minFilter = THREE.LinearFilter;
-    material.uniforms[UNIFORM_NAMES[i]] = { value: texture };
-    return texture;
-  });
-  const keys = ['aspect', 'time', 'elevation', 'cover', 'cloud', 'rain', 'snow', 'snowpack', 'fog', 'wind', 'wet', 'flash', 'lamp'] as const;
-  const name = (k: string) => `u${k[0].toUpperCase()}${k.slice(1)}`;
-  for (const k of keys) material.uniforms[name(k)] = { value: 0 };
-  return {
-    mesh,
-    update(s) {
-      for (const k of keys) material.uniforms[name(k)].value = s[k];
-    },
-    dispose() {
-      textures.forEach((t) => t.dispose());
-      material.dispose();
-      geometry.dispose();
-    },
-  };
+export function createPorch(): PhotoScene {
+  return createPhoto('porch', {
+    uDayClear: 'day-clear.jpg', uDayCloudy: 'day-cloudy.jpg', uNightLamp: 'night-lamp.jpg', uNightClear: 'night-clear.jpg',
+    uNightCloudy: 'night-cloudy.jpg', uMaskA: 'mask-a.png', uMaskB: 'mask-b.png',
+  }, fragment);
 }

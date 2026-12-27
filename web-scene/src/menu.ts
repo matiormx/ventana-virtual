@@ -29,7 +29,7 @@ type Option = [value: string | number | undefined, label: string];
 const levels = (first: string): Option[] => [[undefined, first], ...[0, 25, 50, 75].map((v): Option => [v, v ? `${v} %` : 'Apagado'])];
 
 const ROWS: Array<{ key: keyof Prefs; label: string; options: Option[] }> = [
-  { key: 'biome', label: 'Paisaje', options: [[undefined, 'Automático'], ['dunes', 'Bahía'], ['coast', 'Acantilados'], ['porch', 'Porche y costa']] },
+  { key: 'biome', label: 'Paisaje', options: [[undefined, 'Automático'], ['dunes', 'Bahía'], ['coast', 'Acantilados'], ['porch', 'Porche y costa'], ['garden', 'Ventana al jardín']] },
   { key: 'place', label: 'Ubicación', options: [[undefined, 'Automática'], ...PLACES.map((p): Option => [p.id, p.name])] },
   { key: 'weather', label: 'Tiempo', options: [[undefined, 'Real'], ['clear', 'Despejado'], ['cloudy', 'Nublado'],
     ['fog', 'Niebla'], ['rain', 'Lluvia'], ['storm', 'Tormenta'], ['snow', 'Nieve']] },
@@ -45,7 +45,7 @@ const ROWS: Array<{ key: keyof Prefs; label: string; options: Option[] }> = [
   { key: 'leaves', label: 'Hojas', options: levels('100 %') },
   { key: 'thunder', label: 'Truenos', options: levels('100 %') },
   { key: 'roof', label: 'Tejado del porche', options: [[undefined, 'Madera'], ['metal', 'Chapa']] },
-  { key: 'lantern', label: 'Farol del porche', options: [[undefined, 'Automático'], ['on', 'Encendido'], ['off', 'Apagado']] },
+  { key: 'lantern', label: 'Luz de noche', options: [[undefined, 'Automático'], ['on', 'Encendido'], ['off', 'Apagado']] },
   { key: 'frame', label: 'Marco', options: [[undefined, 'Automático'], ['wood', 'Madera'], ['metal', 'Metal'], ['none', 'Sin marco']] },
   { key: 'film', label: 'Filtro de cine', options: [[undefined, 'Sí'], ['off', 'No']] },
   { key: 'quality', label: 'Calidad', options: [[undefined, 'Automática'], ['low', 'Baja'], ['medium', 'Media'], ['high', 'Alta']] },
