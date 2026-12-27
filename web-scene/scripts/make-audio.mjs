@@ -55,20 +55,6 @@ export function makeAudio(dir) {
     return w2 * (0.7 + 0.3 * Math.sin((t * Math.PI * 2) / 4));
   }));
 
-  const birds = events(len, 14, (b, s) => {
-    const f = 2200 + rnd() * 2200, notes = 2 + Math.floor(rnd() * 4), amp = 0.15 + rnd() * 0.4;
-    for (let n = 0; n < notes; n++) {
-      let ph = 0;
-      const start = s + Math.floor(n * SR * 0.13), dur = Math.floor(SR * 0.08);
-      for (let i = 0; i < dur && start + i < b.length; i++) {
-        ph += (2 * Math.PI * (f + (i / dur) * 700)) / SR;
-        b[start + i] += Math.sin(ph) * amp * Math.sin((Math.PI * i) / dur);
-      }
-    }
-  });
-  let d = 0;
-  wav(`${dir}/day.wav`, loop(12, (_t, i) => { d += (noise() - d) * 0.08; return birds[i] + d * 0.08; }));
-
   let t1 = 0, t2 = 0;
   const thunder = new Float64Array(SR * 5);
   for (let i = 0; i < thunder.length; i++) {

@@ -1,12 +1,13 @@
 import { build } from 'esbuild';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { makeAudio } from './scripts/make-audio.mjs';
 
 rmSync('dist', { recursive: true, force: true });
 mkdirSync('dist/audio', { recursive: true });
 makeAudio('dist/audio');
+for (const f of readdirSync('assets/birds').filter((n) => n.endsWith('.mp3'))) copyFileSync(`assets/birds/${f}`, `dist/audio/${f}`);
 
 const result = await build({
   entryPoints: ['src/main.ts'], bundle: true, minify: true, format: 'iife',
@@ -25,7 +26,7 @@ const sw = readFileSync('src/sw.js', 'utf8')
 writeFileSync('dist/sw.js', sw);
 // Visor autocontenido: se abre con doble clic, sin servidor (script y sonidos incrustados).
 const audio = Object.fromEntries(readdirSync('dist/audio').map((f) =>
-  [f.replace('.wav', ''), `data:audio/wav;base64,${readFileSync(`dist/audio/${f}`).toString('base64')}`]));
+  [f, `data:audio/${f.endsWith('.mp3') ? 'mpeg' : 'wav'};base64,${readFileSync(`dist/audio/${f}`).toString('base64')}`]));
 const code = readFileSync(`dist/${js}`, 'utf8').replaceAll('</script', '<\\/script');
 const inline = `<script>window.VENTANA_PREVIEW=true;window.VENTANA_AUDIO=${JSON.stringify(audio)}</script>\n<script>${code}</script>`;
 writeFileSync('preview.html', readFileSync('src/index.html', 'utf8')
